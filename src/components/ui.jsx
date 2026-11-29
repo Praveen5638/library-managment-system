@@ -85,7 +85,7 @@ export function Stat({ label, value, format, sub, icon, tone = 'indigo', delay =
         <span className="stat-label">{label}</span>
         {icon && <span className="stat-icon">{icon}</span>}
       </div>
-      <div className="stat-value">
+      <div className="stat-value tabular-nums">
         {typeof value === 'number' ? <CountUp value={value} format={format} /> : value}
         {pulse && <i className="live-dot" aria-hidden="true" />}
       </div>

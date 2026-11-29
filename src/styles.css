@@ -1825,3 +1825,73 @@ ul, ol, dl, dd { margin: 0; padding: 0; }
     scroll-behavior: auto !important;
   }
 }
+
+/* ==========================================================================
+   Seat Hover Cue, Full-Day Lock Badge & Print Polishing
+   ========================================================================== */
+.seat {
+  position: relative;
+}
+.seat-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.seat-fullday-icon {
+  color: var(--amber);
+}
+.seat-hover-cue {
+  position: absolute;
+  right: 7px;
+  bottom: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--indigo);
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 150ms var(--ease-standard), transform 150ms var(--ease-standard);
+  pointer-events: none;
+}
+.seat:hover .seat-hover-cue,
+.seat:focus-visible .seat-hover-cue {
+  opacity: 1;
+  transform: translateY(0);
+}
+@media (hover: none) {
+  .seat-hover-cue { display: none; }
+}
+
+.id-status.is-preview {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+@media print {
+  .sidebar,
+  .topbar,
+  .btn,
+  .no-print {
+    display: none !important;
+  }
+  .app-main,
+  .main-canvas {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
+
+/* Mobile Grid Overflow Guard (Dashboard Fee Follow-ups & Table Wrappers) */
+.card,
+.table-wrap,
+.main-canvas,
+.app-main {
+  min-width: 0;
+  max-width: 100%;
+}
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}

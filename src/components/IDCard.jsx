@@ -13,7 +13,7 @@ export function IDCard({ member, branch, className = '', showQr = true }) {
     .toUpperCase();
 
   return (
-    <article className={`id-card ${className}`}>
+    <article className={`id-card id-card-tilt ${className}`}>
       <div className="id-card-glow" aria-hidden="true" />
       <header className="id-card-top">
         <div className="id-brand">
@@ -23,7 +23,7 @@ export function IDCard({ member, branch, className = '', showQr = true }) {
             <span>{branch.city} · Member Pass</span>
           </div>
         </div>
-        <span className="id-status"><i /> ACTIVE</span>
+        <span className={`id-status ${showQr ? '' : 'is-preview'}`}><i /> {showQr ? 'ACTIVE' : 'PREVIEW'}</span>
       </header>
 
       <div className="id-card-main">

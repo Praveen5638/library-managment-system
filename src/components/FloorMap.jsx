@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { Lock } from 'lucide-react';
 import { ZONE_DEFS } from '../lib/constants';
 import { feeState, occupantForShift, pad2, zoneSeats } from '../lib/utils';
 import { ChatIcon, LampIcon, LockerIcon, SnowIcon } from './illustrations';
@@ -49,21 +50,30 @@ export function FloorMap({ members, shift, onSeatClick, zoneFilter = 'all' }) {
                     {rowSeats.map((seat, i) => {
                       const member = occupantForShift(members, seat.id, shift);
                       const state = !member ? 'vacant' : feeState(member) === 'paid' ? 'occupied' : 'due';
+                      const fullDayLock = Boolean(member && member.shift === 'Full Day' && shift !== 'Full Day');
+                      const ariaText = member
+                        ? `Seat ${pad2(seat.id)} — ${state === 'due' ? 'Fee due' : 'Occupied'} by ${member.name} (${member.shift})`
+                        : `Seat ${pad2(seat.id)} — Available for ${shift}`;
                       return (
                         <Fragment key={seat.id}>
                           {i === Math.ceil(zone.cols / 2) && <span className="seat-aisle" aria-hidden="true" />}
                           <button
                             type="button"
-                            className={`seat is-${state}`}
+                            className={`seat is-${state}${fullDayLock ? ' is-fullday-lock' : ''}`}
                             onClick={() => onSeatClick?.(seat, member)}
+                            aria-label={ariaText}
                             title={member ? `${member.name} · ${member.shift} shift · ${member.exam}` : `Seat ${pad2(seat.id)} is vacant for ${shift}`}
                           >
                             <span className="seat-top">
                               <span className="seat-num mono">{pad2(seat.id)}</span>
-                              {member?.locker ? <LockerIcon size={11} className="seat-lock" /> : null}
+                              <span className="seat-badges">
+                                {fullDayLock && <Lock size={10} className="seat-fullday-icon" title="Locked by Full Day booking" />}
+                                {member?.locker ? <LockerIcon size={11} className="seat-lock" /> : null}
+                              </span>
                             </span>
                             <span className="seat-owner">{member ? member.name.split(' ')[0] : 'Vacant'}</span>
                             <span className="seat-meta">{member ? member.shift : 'Open desk'}</span>
+                            <span className="seat-hover-cue" aria-hidden="true">{member ? 'View' : 'Book'}</span>
                             <i className="seat-state" />
                           </button>
                         </Fragment>
