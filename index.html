@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StudyDesk Pro — Clean Library Management Suite</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-badge">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        </div>
+        <div>
+          <strong data-lib-name>Prayagraj Scholars</strong>
+          <span>Library Manager Pro</span>
+        </div>
+      </div>
+
+      <nav class="side-nav">
+        <button class="side-link active" data-tab="overviewTab">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          Seat Map &amp; Vacant Sheet
+        </button>
+        <button class="side-link" data-tab="onboardingTab">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+          Member Onboarding
+        </button>
+        <button class="side-link" data-tab="attendanceTab">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v7h-6"/></svg>
+          QR Attendance System
+        </button>
+        <button class="side-link" data-tab="feesTab">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          Fees &amp; Reminders
+          <span class="nav-pill" id="dueBadge">0</span>
+        </button>
+        <button class="side-link" data-tab="opsTab">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+          Lockers &amp; Accounts
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="manager-chip">
+          <div class="avatar">PS</div>
+          <div>
+            <strong>Manager Desk</strong>
+            <span>Active &bull; Prayagraj</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="content-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn">&#9776;</button>
+          <div>
+            <h1 id="pageTitle">Seat Map &amp; Shift-Wise Vacant Sheet</h1>
+            <p class="top-sub" data-lib-name>Prayagraj Scholars Digital Library</p>
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="switchTab('onboardingTab')">+ New Admission</button>
+      </header>
+
+      <main class="main-inner">
+        <!-- KPI Strip -->
+        <section class="kpi-grid">
+          <div class="kpi-card gradient">
+            <span>Monthly Collection</span>
+            <strong id="kpiCollection">&#8377;0</strong>
+            <small>UPI + Cash Verified</small>
+          </div>
+          <div class="kpi-card">
+            <span>Today's Attendance</span>
+            <strong id="kpiAttendance">0 / 0</strong>
+            <small>QR &amp; Desk Check-ins</small>
+          </div>
+          <div class="kpi-card">
+            <span>Vacant (<span id="kpiShiftName">Morning</span>)</span>
+            <strong id="kpiVacant">0 / 24</strong>
+            <small>Click green seat to assign</small>
+          </div>
+          <div class="kpi-card alert">
+            <span>Fees Due / Expiring</span>
+            <strong id="kpiDue">0</strong>
+            <small>1-Click WhatsApp Reminder</small>
+          </div>
+        </section>
+
+        <!-- TAB 1: SEAT MAP + SHIFT-WISE VACANT SHEET -->
+        <section class="tab-panel active" id="overviewTab">
+          <!-- Shift-Wise Vacant Sheet -->
+          <div class="card-surface" style="margin-bottom: 22px;">
+            <div class="panel-head">
+              <div>
+                <h3>Shift-Wise Vacant Seat Sheet</h3>
+                <p>Complete overview of empty seats across all 4 shifts. Click any green seat number to admit a student.</p>
+              </div>
+              <button class="btn btn-outline btn-sm" id="copyVacantBtn">Copy Vacant Sheet for WhatsApp</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Shift Timing</th>
+                    <th>Occupied</th>
+                    <th>Vacant Count</th>
+                    <th>Available Seat Numbers (Click to Book)</th>
+                  </tr>
+                </thead>
+                <tbody id="vacantSheetBody"></tbody>
+              </table>
+            </div>
+            <p class="copy-toast" id="copyToast"></p>
+          </div>
+
+          <!-- Visual Seat Matrix -->
+          <div class="card-surface">
+            <div class="panel-head">
+              <div>
+                <h3>Visual Seat Matrix</h3>
+                <p>Switch shift to inspect individual seats, fee status, and attendance.</p>
+              </div>
+              <div class="shift-pills" id="shiftPills">
+                <button class="shift-pill active" data-shift="Morning">Morning (6AM–12PM)</button>
+                <button class="shift-pill" data-shift="Afternoon">Afternoon (12PM–6PM)</button>
+                <button class="shift-pill" data-shift="Evening">Evening (6PM–12AM)</button>
+                <button class="shift-pill" data-shift="Full Day">Full Day (6AM–10PM)</button>
+              </div>
+            </div>
+
+            <div class="legend-row">
+              <span><i class="dot vacant"></i> Vacant</span>
+              <span><i class="dot occupied"></i> Occupied (Paid)</span>
+              <span><i class="dot due"></i> Fee Due / Expiring</span>
+            </div>
+
+            <div class="seats-grid" id="seatsGrid"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: MEMBER ONBOARDING WIZARD + DIGITAL ID -->
+        <section class="tab-panel" id="onboardingTab">
+          <div class="onboard-grid">
+            <div class="card-surface">
+              <div class="panel-head">
+                <div>
+                  <h3>Complete Member Onboarding</h3>
+                  <p>Register student, verify ID, assign shift/seat &amp; generate instant QR ID Card.</p>
+                </div>
+              </div>
+
+              <form id="onboardForm" class="onboard-form">
+                <div class="step-label">1. Student &amp; KYC Details</div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="obName">Full Name *</label>
+                    <input type="text" id="obName" placeholder="e.g., Vivek Kumar Patel" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="obFather">Father's / Guardian Name</label>
+                    <input type="text" id="obFather" placeholder="e.g., Rajesh Patel" />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="obPhone">WhatsApp Number *</label>
+                    <input type="tel" id="obPhone" placeholder="98XXXXXXXX" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="obExam">Exam Target *</label>
+                    <select id="obExam">
+                      <option value="UPSC CSE">UPSC CSE</option>
+                      <option value="UPPSC / PCS">UPPSC / PCS</option>
+                      <option value="SSC CGL / CHSL">SSC CGL / CHSL</option>
+                      <option value="Judiciary (PCS-J)">Judiciary (PCS-J)</option>
+                      <option value="NEET / JEE">NEET / JEE</option>
+                      <option value="Other Competitive">Other Competitive</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="obIdType">ID Proof Verified</label>
+                    <select id="obIdType">
+                      <option value="Aadhaar Card">Aadhaar Card</option>
+                      <option value="Voter / PAN ID">Voter / PAN ID</option>
+                      <option value="College ID">College ID</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="obIdLast4">ID Last 4 Digits</label>
+                    <input type="text" id="obIdLast4" maxlength="4" placeholder="e.g., 4821" />
+                  </div>
+                </div>
+
+                <div class="step-label">2. Shift, Seat &amp; Locker Assignment</div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="obShift">Select Shift *</label>
+                    <select id="obShift">
+                      <option value="Morning">Morning (6AM–12PM) — &#8377;800/mo</option>
+                      <option value="Afternoon">Afternoon (12PM–6PM) — &#8377;800/mo</option>
+                      <option value="Evening">Evening (6PM–12AM) — &#8377;750/mo</option>
+                      <option value="Full Day">Full Day (6AM–10PM) — &#8377;1,400/mo</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="obSeat">Available Seat *</label>
+                    <select id="obSeat"></select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="obPlan">Plan Duration</label>
+                    <select id="obPlan">
+                      <option value="1">1 Month (Standard)</option>
+                      <option value="3">3 Months (10% Off)</option>
+                      <option value="6">6 Months (15% Off)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="obLocker">Optional Locker (+&#8377;150/mo)</label>
+                    <select id="obLocker">
+                      <option value="">No Locker</option>
+                      <option value="L-03">Assign L-03</option>
+                      <option value="L-06">Assign L-06</option>
+                      <option value="L-07">Assign L-07</option>
+                      <option value="L-08">Assign L-08</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="step-label">3. Payment Summary</div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="obPayMode">Payment Mode</label>
+                    <select id="obPayMode">
+                      <option value="UPI">UPI (GPay / PhonePe)</option>
+                      <option value="Cash">Cash at Desk</option>
+                      <option value="Due">Pending / Mark Due</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label>Total Payable</label>
+                    <div class="payable-box" id="obTotalDisplay">&#8377;800</div>
+                  </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">Complete Onboarding &amp; Issue Digital ID &rarr;</button>
+              </form>
+            </div>
+
+            <!-- Live Digital Student ID Card Preview -->
+            <div class="card-surface">
+              <span class="eyebrow">Instant Digital Member Pass</span>
+              <div class="student-id-card">
+                <div class="id-card-top">
+                  <strong data-lib-name>Prayagraj Scholars</strong>
+                  <span>MEMBER PASS</span>
+                </div>
+                <div class="id-card-body">
+                  <div class="id-info">
+                    <h4 id="cardName">Student Name</h4>
+                    <p id="cardExam">Exam Target</p>
+                    <div class="id-meta">
+                      <span>Shift: <strong id="cardShift">Morning</strong></span>
+                      <span>Seat: <strong id="cardSeat">#01</strong></span>
+                      <span>Valid Till: <strong id="cardValid">Next Month</strong></span>
+                    </div>
+                  </div>
+                  <img id="cardQrImg" src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=STUDYDESK-MEMBER" alt="Student QR" />
+                </div>
+                <div class="id-card-foot">Scan this QR at library desk for daily attendance</div>
+              </div>
+
+              <div class="id-actions" id="idSuccessActions" style="display:none;">
+                <p class="success-banner">&#10003; Member onboarded &amp; seat assigned!</p>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                  <button class="btn btn-outline" onclick="window.print()">Print ID Card</button>
+                  <a class="btn btn-green" id="sendWelcomeWa" target="_blank" href="#">Send ID on WhatsApp</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: QR ATTENDANCE SYSTEM -->
+        <section class="tab-panel" id="attendanceTab">
+          <div class="att-split">
+            <!-- QR Kiosk & Scanner Simulator -->
+            <div class="card-surface qr-kiosk">
+              <span class="eyebrow">Desk QR Attendance Kiosk</span>
+              <h3>Scan to Check-In / Check-Out</h3>
+              <p class="muted">Students scan their Member QR Pass at the entry desk, or scan the library entrance QR below.</p>
+
+              <div class="kiosk-qr-box">
+                <img id="deskQrImg" src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=STUDYDESK-DESK-ATTENDANCE" alt="Desk Attendance QR" />
+                <span>Library Entrance Attendance QR</span>
+              </div>
+
+              <div class="kiosk-sim">
+                <label for="qrStudentSelect">Simulate QR Scan for Student:</label>
+                <select id="qrStudentSelect"></select>
+                <button class="btn btn-primary btn-block" id="qrScanActionBtn">Scan QR (Check-In / Check-Out)</button>
+                <div class="scan-feedback" id="scanFeedback"></div>
+              </div>
+            </div>
+
+            <!-- Live Attendance Register -->
+            <div class="card-surface">
+              <div class="panel-head">
+                <div>
+                  <h3>Today's Live Attendance Register</h3>
+                  <p>Tracks both Check-In and Check-Out times automatically.</p>
+                </div>
+                <input type="text" id="attSearch" class="search-input" placeholder="Search name, seat # or exam..." />
+              </div>
+
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Seat</th>
+                      <th>Student</th>
+                      <th>Shift</th>
+                      <th>Check-In</th>
+                      <th>Check-Out</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="attendanceTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: FEES & REMINDERS -->
+        <section class="tab-panel" id="feesTab">
+          <div class="card-surface">
+            <div class="panel-head">
+              <div>
+                <h3>Fee Collection &amp; Due Reminders</h3>
+                <p>Collect monthly fees and send 1-click WhatsApp reminders.</p>
+              </div>
+              <div class="fee-filters">
+                <button class="filter-pill active" data-fee="all">All</button>
+                <button class="filter-pill" data-fee="paid">Paid</button>
+                <button class="filter-pill" data-fee="due">Due / Expiring</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Seat &amp; Shift</th>
+                    <th>Fee &amp; Mode</th>
+                    <th>Valid Till</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="feesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: LOCKERS & ACCOUNTS -->
+        <section class="tab-panel" id="opsTab">
+          <div class="ops-split">
+            <div class="card-surface">
+              <h3>Locker Allocation (L-01 to L-12)</h3>
+              <p class="muted">Extra &#8377;150/month locker tracking per student.</p>
+              <div class="locker-grid" id="lockerGrid"></div>
+            </div>
+
+            <div class="card-surface">
+              <h3>Monthly Expenses &amp; Net Profit</h3>
+              <p class="muted">Track electricity, Wi-Fi, water &amp; maintenance.</p>
+              <form id="expenseForm" class="exp-form">
+                <input type="text" id="expTitle" placeholder="Expense item (e.g., AC Service)" required />
+                <input type="number" id="expAmount" placeholder="Amount ₹" required />
+                <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+              </form>
+              <ul class="exp-list" id="expList"></ul>
+              <div class="profit-box">
+                <div><span>Total Fee Collection</span><strong id="sumFees">&#8377;0</strong></div>
+                <div><span>Total Expenses</span><strong id="sumExp">&#8377;0</strong></div>
+                <div class="net"><span>Net Monthly Profit</span><strong id="sumNet">&#8377;0</strong></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Seat Detail Modal -->
+  <div class="modal-backdrop" id="seatModal" aria-hidden="true">
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeSeatModal()">&times;</button>
+      <div id="seatModalBody"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
