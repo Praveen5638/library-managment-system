@@ -207,6 +207,7 @@ function handleSeatClick(seatNum) {
         ${occupant.presentToday && occupant.checkOut === "-" ? "Mark Check-Out Now" : "Mark Check-In Now"}
       </button>
       ${occupant.status === "due" ? `<button class="btn btn-green" onclick="collectFee(${occupant.id}); closeSeatModal();">Collect &#8377;${occupant.fee} &amp; Mark Paid</button>` : `<button class="btn btn-outline" onclick="closeSeatModal(); openReceiptModal(${occupant.id});">View Fee Receipt</button>`}
+      <button class="btn btn-outline" onclick="closeSeatModal(); openTransferModal(${occupant.id});">Transfer Seat / Change Shift</button>
       <a class="btn btn-outline" target="_blank" href="https://wa.me/91${occupant.phone}?text=${waText}">Send WhatsApp Fee Reminder</a>
       <button class="btn btn-danger btn-sm" onclick="vacateSeat(${occupant.id})">Vacate / Remove Student</button>
     </div>`;
@@ -275,6 +276,52 @@ function openReceiptModal(id) {
 }
 
 function closeReceiptModal() { document.getElementById("receiptModal").classList.remove("open"); }
+
+// Seat / Shift Transfer
+let transferStudentId = null;
+const trShift = document.getElementById("trShift");
+const trSeat = document.getElementById("trSeat");
+
+function populateTransferSeats(ignoreId) {
+  const shift = trShift.value;
+  const opts = [];
+  for (let i = 1; i <= TOTAL_SEATS; i++) {
+    const occ = findOccupant(shift, i);
+    if (!occ || occ.id === ignoreId) opts.push(`<option value="${i}">Seat ${String(i).padStart(2, "0")} (Available)</option>`);
+  }
+  trSeat.innerHTML = opts.length ? opts.join("") : `<option value="">No Vacant Seats</option>`;
+}
+
+function openTransferModal(id) {
+  const st = students.find((s) => s.id === id);
+  if (!st) return;
+  transferStudentId = id;
+  document.getElementById("transferStudentName").textContent = `${st.name} — Current: Seat #${String(st.seat).padStart(2, "0")} (${st.shift})`;
+  trShift.value = st.shift;
+  populateTransferSeats(id);
+  trSeat.value = st.seat;
+  document.getElementById("transferModal").classList.add("open");
+}
+
+function closeTransferModal() {
+  document.getElementById("transferModal").classList.remove("open");
+  transferStudentId = null;
+}
+
+trShift.addEventListener("change", () => populateTransferSeats(transferStudentId));
+
+document.getElementById("transferForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const st = students.find((s) => s.id === transferStudentId);
+  const newSeat = Number(trSeat.value);
+  if (!st || !newSeat) return;
+  st.shift = trShift.value;
+  st.seat = newSeat;
+  persist();
+  closeTransferModal();
+  populateAvailableSeats();
+  renderAll();
+});
 
 // Onboarding
 const obShift = document.getElementById("obShift");

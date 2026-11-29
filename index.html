@@ -431,6 +431,33 @@
     </div>
   </div>
 
+  <!-- Seat / Shift Transfer Modal -->
+  <div class="modal-backdrop" id="transferModal" aria-hidden="true">
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeTransferModal()">&times;</button>
+      <h3>Transfer Seat / Upgrade Shift</h3>
+      <p class="modal-sub" id="transferStudentName"></p>
+      <form id="transferForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="trShift">New Shift</label>
+            <select id="trShift">
+              <option value="Morning">Morning (6AM–12PM)</option>
+              <option value="Afternoon">Afternoon (12PM–6PM)</option>
+              <option value="Evening">Evening (6PM–12AM)</option>
+              <option value="Full Day">Full Day (6AM–10PM)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="trSeat">Available Seat</label>
+            <select id="trSeat"></select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Confirm Seat Transfer</button>
+      </form>
+    </div>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>
