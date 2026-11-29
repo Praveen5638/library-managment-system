@@ -1,9 +1,7 @@
 const params = new URLSearchParams(window.location.search);
 const customLib = params.get("name");
 if (customLib && customLib.trim()) {
-  document.querySelectorAll("[data-lib-name]").forEach((el) => {
-    el.textContent = customLib.trim();
-  });
+  document.querySelectorAll("[data-lib-name]").forEach((el) => (el.textContent = customLib.trim()));
 }
 
 const TOTAL_SEATS = 24;
@@ -14,29 +12,49 @@ const SHIFTS = [
   { name: "Full Day", label: "Full Day (6AM–10PM)", rate: 1400 }
 ];
 const SHIFT_RATES = { Morning: 800, Afternoon: 800, Evening: 750, "Full Day": 1400 };
-let activeShift = "Morning";
-let feeFilter = "all";
+const STORAGE_KEY = "studydesk_pro_v2";
 
-let students = [
-  { id: 1, name: "Ankit Mishra", phone: "9839100001", exam: "UPSC CSE", shift: "Morning", seat: 1, fee: 800, payMode: "UPI", status: "paid", validTill: "2026-12-18", presentToday: true, checkIn: "06:15 AM", checkOut: "-", locker: "L-01" },
-  { id: 2, name: "Priya Srivastava", phone: "9839100002", exam: "UPPSC / PCS", shift: "Morning", seat: 2, fee: 800, payMode: "UPI", status: "due", validTill: "2026-11-28", presentToday: true, checkIn: "06:30 AM", checkOut: "-", locker: "L-02" },
-  { id: 3, name: "Rohit Yadav", phone: "9839100003", exam: "SSC CGL", shift: "Morning", seat: 4, fee: 700, payMode: "Cash", status: "paid", validTill: "2026-12-10", presentToday: false, checkIn: "-", checkOut: "-", locker: "" },
-  { id: 4, name: "Neha Verma", phone: "9839100004", exam: "Judiciary", shift: "Afternoon", seat: 1, fee: 800, payMode: "UPI", status: "paid", validTill: "2026-12-22", presentToday: true, checkIn: "12:05 PM", checkOut: "-", locker: "L-04" },
-  { id: 5, name: "Saurabh Pandey", phone: "9839100005", exam: "NEET / JEE", shift: "Full Day", seat: 3, fee: 1400, payMode: "Cash", status: "due", validTill: "2026-11-27", presentToday: false, checkIn: "-", checkOut: "-", locker: "L-05" },
-  { id: 6, name: "Kajal Singh", phone: "9839100006", exam: "UPPSC / PCS", shift: "Evening", seat: 2, fee: 750, payMode: "UPI", status: "paid", validTill: "2026-12-15", presentToday: false, checkIn: "-", checkOut: "-", locker: "" }
+const DEFAULT_STUDENTS = [
+  { id: 1, name: "Ankit Mishra", phone: "9839100001", exam: "UPSC CSE", shift: "Morning", seat: 1, fee: 800, payMode: "UPI", status: "paid", validTill: "2026-12-18", presentToday: true, checkIn: "06:15 AM", checkOut: "-", daysMonth: 19, locker: "L-01" },
+  { id: 2, name: "Priya Srivastava", phone: "9839100002", exam: "UPPSC / PCS", shift: "Morning", seat: 2, fee: 800, payMode: "UPI", status: "due", validTill: "2026-11-28", presentToday: true, checkIn: "06:30 AM", checkOut: "-", daysMonth: 24, locker: "L-02" },
+  { id: 3, name: "Rohit Yadav", phone: "9839100003", exam: "SSC CGL", shift: "Morning", seat: 4, fee: 700, payMode: "Cash", status: "paid", validTill: "2026-12-10", presentToday: false, checkIn: "-", checkOut: "-", daysMonth: 15, locker: "" },
+  { id: 4, name: "Neha Verma", phone: "9839100004", exam: "Judiciary", shift: "Afternoon", seat: 1, fee: 800, payMode: "UPI", status: "paid", validTill: "2026-12-22", presentToday: true, checkIn: "12:05 PM", checkOut: "-", daysMonth: 21, locker: "L-04" },
+  { id: 5, name: "Saurabh Pandey", phone: "9839100005", exam: "NEET / JEE", shift: "Full Day", seat: 3, fee: 1400, payMode: "Cash", status: "due", validTill: "2026-11-27", presentToday: false, checkIn: "-", checkOut: "-", daysMonth: 26, locker: "L-05" },
+  { id: 6, name: "Kajal Singh", phone: "9839100006", exam: "UPPSC / PCS", shift: "Evening", seat: 2, fee: 750, payMode: "UPI", status: "paid", validTill: "2026-12-15", presentToday: false, checkIn: "-", checkOut: "-", daysMonth: 17, locker: "" }
 ];
 
-let expenses = [
+const DEFAULT_EXPENSES = [
   { title: "Electricity & AC Bill", amount: 6500 },
   { title: "High-Speed Fiber Wi-Fi", amount: 1499 },
   { title: "RO Water & Newspapers", amount: 1200 }
 ];
 
+let saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+let students = saved?.students || structuredClone(DEFAULT_STUDENTS);
+let expenses = saved?.expenses || structuredClone(DEFAULT_EXPENSES);
+let activeShift = "Morning";
+let feeFilter = "all";
+
+function persist() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ students, expenses }));
+}
+
+// Smart Shift-Overlap Detection (Full Day locks Morning, Afternoon & Evening)
+function findOccupant(shiftName, seatNum) {
+  return students.find((s) => {
+    if (s.seat !== seatNum) return false;
+    if (s.shift === shiftName) return true;
+    if (s.shift === "Full Day" && shiftName !== "Full Day") return true;
+    if (shiftName === "Full Day" && s.shift !== "Full Day") return true;
+    return false;
+  });
+}
+
 const TAB_TITLES = {
   overviewTab: "Seat Map & Shift-Wise Vacant Sheet",
   onboardingTab: "Member Onboarding & Digital ID",
   attendanceTab: "QR Attendance System",
-  feesTab: "Fee Collection & Due Reminders",
+  feesTab: "Fee Collection, Receipts & Dues",
   opsTab: "Lockers, Expenses & Profit"
 };
 
@@ -48,13 +66,8 @@ function switchTab(tabId) {
   renderAll();
 }
 
-document.querySelectorAll(".side-link").forEach((btn) => {
-  btn.addEventListener("click", () => switchTab(btn.dataset.tab));
-});
-
-document.getElementById("mobileMenuBtn").addEventListener("click", () => {
-  document.getElementById("sidebar").classList.toggle("open");
-});
+document.querySelectorAll(".side-link").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+document.getElementById("mobileMenuBtn").addEventListener("click", () => document.getElementById("sidebar").classList.toggle("open"));
 
 document.querySelectorAll(".shift-pill").forEach((pill) => {
   pill.addEventListener("click", () => {
@@ -75,27 +88,28 @@ document.querySelectorAll(".filter-pill").forEach((pill) => {
   });
 });
 
-function renderKPIs() {
-  const collected = students.filter((s) => s.status === "paid").reduce((sum, s) => sum + s.fee, 0);
-  const present = students.filter((s) => s.presentToday).length;
-  const shiftOccupied = students.filter((s) => s.shift === activeShift).length;
-  const dueCount = students.filter((s) => s.status === "due").length;
-
-  document.getElementById("kpiCollection").textContent = `₹${collected.toLocaleString("en-IN")}`;
-  document.getElementById("kpiAttendance").textContent = `${present} / ${students.length}`;
-  document.getElementById("kpiShiftName").textContent = activeShift;
-  document.getElementById("kpiVacant").textContent = `${TOTAL_SEATS - shiftOccupied} / ${TOTAL_SEATS}`;
-  document.getElementById("kpiDue").textContent = `${dueCount} Students`;
-  document.getElementById("dueBadge").textContent = dueCount;
-}
-
-// Shift-Wise Vacant Sheet
 function getVacantSeatsForShift(shiftName) {
   const vacant = [];
   for (let i = 1; i <= TOTAL_SEATS; i++) {
-    if (!students.some((s) => s.shift === shiftName && s.seat === i)) vacant.push(i);
+    if (!findOccupant(shiftName, i)) vacant.push(i);
   }
   return vacant;
+}
+
+function renderKPIs() {
+  const collected = students.filter((s) => s.status === "paid").reduce((sum, s) => sum + s.fee, 0);
+  const exp = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const present = students.filter((s) => s.presentToday).length;
+  const vacantCount = getVacantSeatsForShift(activeShift).length;
+  const dueCount = students.filter((s) => s.status === "due").length;
+
+  document.getElementById("kpiCollection").textContent = `₹${collected.toLocaleString("en-IN")}`;
+  document.getElementById("kpiNetProfit").textContent = `₹${(collected - exp).toLocaleString("en-IN")}`;
+  document.getElementById("kpiAttendance").textContent = `${present} / ${students.length}`;
+  document.getElementById("kpiShiftName").textContent = activeShift;
+  document.getElementById("kpiVacant").textContent = `${vacantCount} / ${TOTAL_SEATS}`;
+  document.getElementById("kpiDue").textContent = `${dueCount} Students`;
+  document.getElementById("dueBadge").textContent = dueCount;
 }
 
 function quickBookSeat(shiftName, seatNum) {
@@ -107,20 +121,27 @@ function quickBookSeat(shiftName, seatNum) {
 }
 
 function renderVacantSheet() {
-  const tbody = document.getElementById("vacantSheetBody");
-  tbody.innerHTML = SHIFTS.map((sh) => {
+  document.getElementById("vacantSheetBody").innerHTML = SHIFTS.map((sh) => {
     const vacant = getVacantSeatsForShift(sh.name);
     const occupied = TOTAL_SEATS - vacant.length;
-    const chips = vacant
-      .map((num) => `<button class="vacant-chip" onclick="quickBookSeat('${sh.name}', ${num})">#${String(num).padStart(2, "0")}</button>`)
-      .join("");
+    const chips = vacant.map((num) => `<button class="vacant-chip" onclick="quickBookSeat('${sh.name}', ${num})">#${String(num).padStart(2, "0")}</button>`).join("");
     return `
       <tr>
         <td><strong>${sh.label}</strong></td>
         <td>${occupied} / ${TOTAL_SEATS}</td>
-        <td><span class="badge paid">${vacant.length} Vacant</span></td>
+        <td><span class="badge paid">${vacant.length}</span></td>
         <td><div class="vacant-chips">${chips || "Full"}</div></td>
       </tr>`;
+  }).join("");
+
+  document.getElementById("occBars").innerHTML = SHIFTS.map((sh) => {
+    const occupied = TOTAL_SEATS - getVacantSeatsForShift(sh.name).length;
+    const pct = Math.round((occupied / TOTAL_SEATS) * 100);
+    return `
+      <div class="occ-row">
+        <div class="occ-head"><span>${sh.name}</span><span>${occupied}/${TOTAL_SEATS} (${pct}%)</span></div>
+        <div class="occ-track"><div class="occ-fill" style="width:${pct}%"></div></div>
+      </div>`;
   }).join("");
 }
 
@@ -128,10 +149,9 @@ document.getElementById("copyVacantBtn").addEventListener("click", () => {
   const libName = document.querySelector("[data-lib-name]").textContent;
   const lines = SHIFTS.map((sh) => {
     const vacant = getVacantSeatsForShift(sh.name);
-    return `• ${sh.label}: ${vacant.length} seats vacant (${vacant.map((n) => "#" + n).join(", ")})`;
+    return `• ${sh.label}: ${vacant.length} vacant (${vacant.map((n) => "#" + n).join(", ")})`;
   });
-  const text = `${libName} — Today's Vacant Seats:\n${lines.join("\n")}`;
-  navigator.clipboard.writeText(text).then(() => {
+  navigator.clipboard.writeText(`${libName} — Today's Vacant Seats:\n${lines.join("\n")}`).then(() => {
     const toast = document.getElementById("copyToast");
     toast.textContent = "Vacant seat sheet copied! Paste directly in WhatsApp.";
     setTimeout(() => (toast.textContent = ""), 3500);
@@ -139,12 +159,10 @@ document.getElementById("copyVacantBtn").addEventListener("click", () => {
 });
 
 function renderSeats() {
-  const grid = document.getElementById("seatsGrid");
   let html = "";
   for (let i = 1; i <= TOTAL_SEATS; i++) {
-    const occupant = students.find((s) => s.shift === activeShift && s.seat === i);
+    const occupant = findOccupant(activeShift, i);
     const stateClass = !occupant ? "vacant" : occupant.status === "due" ? "due" : "occupied";
-
     html += `
       <button class="seat-box ${stateClass}" onclick="handleSeatClick(${i})">
         <div class="seat-num">
@@ -152,14 +170,21 @@ function renderSeats() {
           <span>${!occupant ? "+" : occupant.presentToday ? "&#10003;" : ""}</span>
         </div>
         <div class="seat-name">${occupant ? occupant.name : "Vacant"}</div>
-        <div class="seat-meta">${occupant ? `${occupant.exam} • ${occupant.status.toUpperCase()}` : "Click to Onboard"}</div>
+        <div class="seat-meta">${occupant ? `${occupant.shift === "Full Day" ? "Full Day" : occupant.exam} • ${occupant.status.toUpperCase()}` : "Click to Onboard"}</div>
       </button>`;
   }
-  grid.innerHTML = html;
+  document.getElementById("seatsGrid").innerHTML = html;
+}
+
+function vacateSeat(id) {
+  students = students.filter((s) => s.id !== id);
+  persist();
+  closeSeatModal();
+  renderAll();
 }
 
 function handleSeatClick(seatNum) {
-  const occupant = students.find((s) => s.shift === activeShift && s.seat === seatNum);
+  const occupant = findOccupant(activeShift, seatNum);
   if (!occupant) {
     quickBookSeat(activeShift, seatNum);
     return;
@@ -174,22 +199,21 @@ function handleSeatClick(seatNum) {
     <h3>Seat ${String(occupant.seat).padStart(2, "0")} — ${occupant.name}</h3>
     <p class="modal-sub">${occupant.exam} &bull; ${occupant.shift} Shift &bull; ${occupant.phone}</p>
     <p style="font-size:0.88rem;margin-bottom:14px;">
-      Fee Status: <strong>${occupant.status.toUpperCase()} (&#8377;${occupant.fee})</strong><br/>
-      Attendance: <strong>${occupant.presentToday ? `In: ${occupant.checkIn} | Out: ${occupant.checkOut}` : "Not Checked In"}</strong>
+      Fee: <strong>${occupant.status.toUpperCase()} (&#8377;${occupant.fee})</strong> &bull; Valid Till: <strong>${occupant.validTill}</strong><br/>
+      Attendance: <strong>${occupant.presentToday ? `In: ${occupant.checkIn} | Out: ${occupant.checkOut}` : "Not Checked In"}</strong> (${occupant.daysMonth || 1} days/mo)
     </p>
     <div style="display:grid;gap:8px;">
       <button class="btn btn-primary" onclick="toggleQrAttendance(${occupant.id}); closeSeatModal();">
         ${occupant.presentToday && occupant.checkOut === "-" ? "Mark Check-Out Now" : "Mark Check-In Now"}
       </button>
-      ${occupant.status === "due" ? `<button class="btn btn-green" onclick="collectFee(${occupant.id}); closeSeatModal();">Collect &#8377;${occupant.fee} &amp; Mark Paid</button>` : ""}
+      ${occupant.status === "due" ? `<button class="btn btn-green" onclick="collectFee(${occupant.id}); closeSeatModal();">Collect &#8377;${occupant.fee} &amp; Mark Paid</button>` : `<button class="btn btn-outline" onclick="closeSeatModal(); openReceiptModal(${occupant.id});">View Fee Receipt</button>`}
       <a class="btn btn-outline" target="_blank" href="https://wa.me/91${occupant.phone}?text=${waText}">Send WhatsApp Fee Reminder</a>
+      <button class="btn btn-danger btn-sm" onclick="vacateSeat(${occupant.id})">Vacate / Remove Student</button>
     </div>`;
   document.getElementById("seatModal").classList.add("open");
 }
 
-function closeSeatModal() {
-  document.getElementById("seatModal").classList.remove("open");
-}
+function closeSeatModal() { document.getElementById("seatModal").classList.remove("open"); }
 
 function toggleQrAttendance(id) {
   const st = students.find((s) => s.id === id);
@@ -199,15 +223,19 @@ function toggleQrAttendance(id) {
     st.presentToday = true;
     st.checkIn = now;
     st.checkOut = "-";
+    st.daysMonth = (st.daysMonth || 0) + 1;
+    persist();
     renderAll();
     return `${st.name} (Seat #${st.seat}) Checked IN at ${now}`;
   } else if (st.checkOut === "-") {
     st.checkOut = now;
+    persist();
     renderAll();
     return `${st.name} (Seat #${st.seat}) Checked OUT at ${now}`;
   } else {
     st.checkIn = now;
     st.checkOut = "-";
+    persist();
     renderAll();
     return `${st.name} (Seat #${st.seat}) Re-Checked IN at ${now}`;
   }
@@ -221,11 +249,34 @@ function collectFee(id) {
     const nextMonth = new Date();
     nextMonth.setMonth(nextMonth.getMonth() + 1);
     st.validTill = nextMonth.toISOString().split("T")[0];
+    persist();
     renderAll();
   }
 }
 
-// Onboarding Wizard
+function openReceiptModal(id) {
+  const st = students.find((s) => s.id === id);
+  if (!st) return;
+  const libName = document.querySelector("[data-lib-name]").textContent;
+  document.getElementById("receiptBody").innerHTML = `
+    <span class="eyebrow">Official Fee Receipt</span>
+    <h3 style="margin-bottom:12px;">${libName}</h3>
+    <div class="receipt-box">
+      <div class="receipt-row"><span>Receipt No.</span><strong>#SD-${1000 + (st.id % 9000)}</strong></div>
+      <div class="receipt-row"><span>Student Name</span><strong>${st.name}</strong></div>
+      <div class="receipt-row"><span>Seat &amp; Shift</span><strong>#${String(st.seat).padStart(2, "0")} (${st.shift})</strong></div>
+      <div class="receipt-row"><span>Exam Target</span><strong>${st.exam}</strong></div>
+      <div class="receipt-row"><span>Valid Till</span><strong>${st.validTill}</strong></div>
+      <div class="receipt-row"><span>Payment Mode</span><strong>${st.payMode}</strong></div>
+      <hr style="border:none;border-top:1px dashed #cbd5e1;" />
+      <div class="receipt-row" style="font-size:1rem;"><strong>Total Paid</strong><strong>&#8377;${st.fee}</strong></div>
+    </div>`;
+  document.getElementById("receiptModal").classList.add("open");
+}
+
+function closeReceiptModal() { document.getElementById("receiptModal").classList.remove("open"); }
+
+// Onboarding
 const obShift = document.getElementById("obShift");
 const obSeat = document.getElementById("obSeat");
 const obPlan = document.getElementById("obPlan");
@@ -236,6 +287,15 @@ function populateAvailableSeats() {
   obSeat.innerHTML = vacant.length
     ? vacant.map((i) => `<option value="${i}">Seat ${String(i).padStart(2, "0")} (Available)</option>`).join("")
     : `<option value="1">All Full</option>`;
+}
+
+function populateAvailableLockers() {
+  let opts = `<option value="">No Locker</option>`;
+  for (let i = 1; i <= 12; i++) {
+    const code = `L-${String(i).padStart(2, "0")}`;
+    if (!students.some((s) => s.locker === code)) opts += `<option value="${code}">Assign ${code}</option>`;
+  }
+  obLocker.innerHTML = opts;
 }
 
 function calculateOnboardingFee() {
@@ -303,9 +363,11 @@ document.getElementById("onboardForm").addEventListener("submit", (e) => {
     presentToday: true,
     checkIn: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     checkOut: "-",
+    daysMonth: 1,
     locker
   });
 
+  persist();
   const waWelcome = encodeURIComponent(
     `Welcome to ${libName}, ${name}!\nSeat: #${String(seat).padStart(2, "0")} (${shift} Shift)\nExam: ${exam}\nValid Till: ${validStr}\nTotal Paid: ₹${total} (${mode}).`
   );
@@ -313,6 +375,7 @@ document.getElementById("onboardForm").addEventListener("submit", (e) => {
   document.getElementById("idSuccessActions").style.display = "block";
 
   populateAvailableSeats();
+  populateAvailableLockers();
   renderAll();
 });
 
@@ -332,9 +395,7 @@ function renderAttendance() {
     .join("");
 
   const q = document.getElementById("attSearch").value.trim().toLowerCase();
-  const filtered = students.filter(
-    (s) => !q || s.name.toLowerCase().includes(q) || s.exam.toLowerCase().includes(q) || String(s.seat).includes(q)
-  );
+  const filtered = students.filter((s) => !q || s.name.toLowerCase().includes(q) || s.exam.toLowerCase().includes(q) || String(s.seat).includes(q));
   document.getElementById("attendanceTableBody").innerHTML = filtered
     .map(
       (s) => `
@@ -344,6 +405,7 @@ function renderAttendance() {
         <td>${s.shift}</td>
         <td>${s.checkIn}</td>
         <td>${s.checkOut}</td>
+        <td>${s.daysMonth || 1}d</td>
         <td>
           <button class="btn ${s.presentToday && s.checkOut === "-" ? "btn-outline" : "btn-primary"} btn-sm" onclick="toggleQrAttendance(${s.id})">
             ${!s.presentToday ? "Check-In" : s.checkOut === "-" ? "Check-Out" : "Re-Enter"}
@@ -370,7 +432,7 @@ function renderFees() {
         <td>${s.validTill}</td>
         <td><span class="badge ${s.status}">${s.status.toUpperCase()}</span></td>
         <td style="display:flex;gap:6px;flex-wrap:wrap;">
-          ${s.status === "due" ? `<button class="btn btn-green btn-sm" onclick="collectFee(${s.id})">Collect</button>` : ""}
+          ${s.status === "due" ? `<button class="btn btn-green btn-sm" onclick="collectFee(${s.id})">Collect</button>` : `<button class="btn btn-outline btn-sm" onclick="openReceiptModal(${s.id})">Receipt</button>`}
           <a class="btn btn-outline btn-sm" target="_blank" href="https://wa.me/91${s.phone}?text=${waText}">WhatsApp</a>
         </td>
       </tr>`;
@@ -379,14 +441,13 @@ function renderFees() {
 }
 
 function renderOps() {
-  const lockerGrid = document.getElementById("lockerGrid");
   let lHtml = "";
   for (let i = 1; i <= 12; i++) {
     const code = `L-${String(i).padStart(2, "0")}`;
     const owner = students.find((s) => s.locker === code);
     lHtml += `<div class="locker-item ${owner ? "taken" : ""}"><strong>${code}</strong><div>${owner ? owner.name.split(" ")[0] : "Free"}</div></div>`;
   }
-  lockerGrid.innerHTML = lHtml;
+  document.getElementById("lockerGrid").innerHTML = lHtml;
 
   document.getElementById("expList").innerHTML = expenses
     .map((e) => `<li><span>${e.title}</span><strong>&#8377;${e.amount}</strong></li>`)
@@ -401,12 +462,31 @@ function renderOps() {
 
 document.getElementById("expenseForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  expenses.unshift({
-    title: document.getElementById("expTitle").value.trim(),
-    amount: Number(document.getElementById("expAmount").value)
-  });
+  expenses.unshift({ title: document.getElementById("expTitle").value.trim(), amount: Number(document.getElementById("expAmount").value) });
   e.target.reset();
-  renderOps();
+  persist();
+  renderAll();
+});
+
+// CSV Export & Reset
+document.getElementById("exportCsvBtn").addEventListener("click", () => {
+  const rows = [["Name", "Phone", "Exam", "Shift", "Seat", "Fee", "Mode", "Status", "Valid Till", "Days Present"]];
+  students.forEach((s) => rows.push([s.name, s.phone, s.exam, s.shift, s.seat, s.fee, s.payMode, s.status, s.validTill, s.daysMonth || 1]));
+  const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "library-students-report.csv";
+  a.click();
+});
+
+document.getElementById("resetDataBtn").addEventListener("click", () => {
+  localStorage.removeItem(STORAGE_KEY);
+  students = structuredClone(DEFAULT_STUDENTS);
+  expenses = structuredClone(DEFAULT_EXPENSES);
+  populateAvailableSeats();
+  populateAvailableLockers();
+  renderAll();
 });
 
 function renderAll() {
@@ -419,5 +499,6 @@ function renderAll() {
 }
 
 populateAvailableSeats();
+populateAvailableLockers();
 updateOnboardingPreview();
 renderAll();

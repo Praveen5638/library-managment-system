@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>StudyDesk Pro — Clean Library Management Suite</title>
+  <title>StudyDesk Pro — Advanced Library Management Suite</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -19,7 +19,7 @@
         </div>
         <div>
           <strong data-lib-name>Prayagraj Scholars</strong>
-          <span>Library Manager Pro</span>
+          <span>StudyDesk Pro &bull; v2.0</span>
         </div>
       </div>
 
@@ -38,7 +38,7 @@
         </button>
         <button class="side-link" data-tab="feesTab">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-          Fees &amp; Reminders
+          Fees, Receipts &amp; Dues
           <span class="nav-pill" id="dueBadge">0</span>
         </button>
         <button class="side-link" data-tab="opsTab">
@@ -48,11 +48,15 @@
       </nav>
 
       <div class="sidebar-footer">
+        <div class="sidebar-tools">
+          <button class="btn-ghost-sm" id="exportCsvBtn">Export CSV</button>
+          <button class="btn-ghost-sm" id="resetDataBtn">Reset Demo</button>
+        </div>
         <div class="manager-chip">
           <div class="avatar">PS</div>
           <div>
             <strong>Manager Desk</strong>
-            <span>Active &bull; Prayagraj</span>
+            <span>Auto-Saved Locally</span>
           </div>
         </div>
       </div>
@@ -77,7 +81,7 @@
           <div class="kpi-card gradient">
             <span>Monthly Collection</span>
             <strong id="kpiCollection">&#8377;0</strong>
-            <small>UPI + Cash Verified</small>
+            <small>Net Profit: <b id="kpiNetProfit">&#8377;0</b></small>
           </div>
           <div class="kpi-card">
             <span>Today's Attendance</span>
@@ -87,7 +91,7 @@
           <div class="kpi-card">
             <span>Vacant (<span id="kpiShiftName">Morning</span>)</span>
             <strong id="kpiVacant">0 / 24</strong>
-            <small>Click green seat to assign</small>
+            <small>Includes Full-Day locks</small>
           </div>
           <div class="kpi-card alert">
             <span>Fees Due / Expiring</span>
@@ -96,39 +100,48 @@
           </div>
         </section>
 
-        <!-- TAB 1: SEAT MAP + SHIFT-WISE VACANT SHEET -->
+        <!-- TAB 1: SEAT MAP + SHIFT-WISE VACANT SHEET + OCCUPANCY -->
         <section class="tab-panel active" id="overviewTab">
-          <!-- Shift-Wise Vacant Sheet -->
-          <div class="card-surface" style="margin-bottom: 22px;">
-            <div class="panel-head">
-              <div>
-                <h3>Shift-Wise Vacant Seat Sheet</h3>
-                <p>Complete overview of empty seats across all 4 shifts. Click any green seat number to admit a student.</p>
+          <div class="overview-top-grid">
+            <!-- Shift-Wise Vacant Sheet -->
+            <div class="card-surface">
+              <div class="panel-head">
+                <div>
+                  <h3>Shift-Wise Vacant Seat Sheet</h3>
+                  <p>Full-Day bookings automatically lock Morning, Afternoon &amp; Evening slots.</p>
+                </div>
+                <button class="btn btn-outline btn-sm" id="copyVacantBtn">Copy for WhatsApp</button>
               </div>
-              <button class="btn btn-outline btn-sm" id="copyVacantBtn">Copy Vacant Sheet for WhatsApp</button>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Shift Timing</th>
+                      <th>Occupied</th>
+                      <th>Vacant</th>
+                      <th>Available Seat Numbers</th>
+                    </tr>
+                  </thead>
+                  <tbody id="vacantSheetBody"></tbody>
+                </table>
+              </div>
+              <p class="copy-toast" id="copyToast"></p>
             </div>
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Shift Timing</th>
-                    <th>Occupied</th>
-                    <th>Vacant Count</th>
-                    <th>Available Seat Numbers (Click to Book)</th>
-                  </tr>
-                </thead>
-                <tbody id="vacantSheetBody"></tbody>
-              </table>
+
+            <!-- Shift Occupancy Bars -->
+            <div class="card-surface">
+              <h3>Shift Occupancy</h3>
+              <p class="muted">Real-time seat utilization across shifts.</p>
+              <div class="occ-bars" id="occBars"></div>
             </div>
-            <p class="copy-toast" id="copyToast"></p>
           </div>
 
           <!-- Visual Seat Matrix -->
-          <div class="card-surface">
+          <div class="card-surface" style="margin-top: 22px;">
             <div class="panel-head">
               <div>
                 <h3>Visual Seat Matrix</h3>
-                <p>Switch shift to inspect individual seats, fee status, and attendance.</p>
+                <p>Click green seat to onboard, or click occupied seat to transfer, mark attendance, or vacate.</p>
               </div>
               <div class="shift-pills" id="shiftPills">
                 <button class="shift-pill active" data-shift="Morning">Morning (6AM–12PM)</button>
@@ -230,13 +243,7 @@
                   </div>
                   <div class="form-group">
                     <label for="obLocker">Optional Locker (+&#8377;150/mo)</label>
-                    <select id="obLocker">
-                      <option value="">No Locker</option>
-                      <option value="L-03">Assign L-03</option>
-                      <option value="L-06">Assign L-06</option>
-                      <option value="L-07">Assign L-07</option>
-                      <option value="L-08">Assign L-08</option>
-                    </select>
+                    <select id="obLocker"></select>
                   </div>
                 </div>
 
@@ -297,31 +304,29 @@
         <!-- TAB 3: QR ATTENDANCE SYSTEM -->
         <section class="tab-panel" id="attendanceTab">
           <div class="att-split">
-            <!-- QR Kiosk & Scanner Simulator -->
             <div class="card-surface qr-kiosk">
               <span class="eyebrow">Desk QR Attendance Kiosk</span>
               <h3>Scan to Check-In / Check-Out</h3>
-              <p class="muted">Students scan their Member QR Pass at the entry desk, or scan the library entrance QR below.</p>
+              <p class="muted">Students scan their Member QR Pass or use a USB QR scanner.</p>
 
               <div class="kiosk-qr-box">
-                <img id="deskQrImg" src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=STUDYDESK-DESK-ATTENDANCE" alt="Desk Attendance QR" />
+                <img id="deskQrImg" src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=STUDYDESK-DESK-ATTENDANCE" alt="Desk Attendance QR" />
                 <span>Library Entrance Attendance QR</span>
               </div>
 
               <div class="kiosk-sim">
-                <label for="qrStudentSelect">Simulate QR Scan for Student:</label>
+                <label for="qrStudentSelect">Quick QR Scan (Select Student):</label>
                 <select id="qrStudentSelect"></select>
                 <button class="btn btn-primary btn-block" id="qrScanActionBtn">Scan QR (Check-In / Check-Out)</button>
                 <div class="scan-feedback" id="scanFeedback"></div>
               </div>
             </div>
 
-            <!-- Live Attendance Register -->
             <div class="card-surface">
               <div class="panel-head">
                 <div>
                   <h3>Today's Live Attendance Register</h3>
-                  <p>Tracks both Check-In and Check-Out times automatically.</p>
+                  <p>Tracks Check-In, Check-Out, and monthly attendance count.</p>
                 </div>
                 <input type="text" id="attSearch" class="search-input" placeholder="Search name, seat # or exam..." />
               </div>
@@ -335,6 +340,7 @@
                       <th>Shift</th>
                       <th>Check-In</th>
                       <th>Check-Out</th>
+                      <th>Days/Mo</th>
                       <th>Action</th>
                     </tr>
                   </thead>
@@ -345,13 +351,13 @@
           </div>
         </section>
 
-        <!-- TAB 4: FEES & REMINDERS -->
+        <!-- TAB 4: FEES, RECEIPTS & REMINDERS -->
         <section class="tab-panel" id="feesTab">
           <div class="card-surface">
             <div class="panel-head">
               <div>
-                <h3>Fee Collection &amp; Due Reminders</h3>
-                <p>Collect monthly fees and send 1-click WhatsApp reminders.</p>
+                <h3>Fee Collection, Receipts &amp; Due Reminders</h3>
+                <p>Collect monthly fees, print official receipts, and send 1-click WhatsApp reminders.</p>
               </div>
               <div class="fee-filters">
                 <button class="filter-pill active" data-fee="all">All</button>
@@ -408,11 +414,20 @@
     </div>
   </div>
 
-  <!-- Seat Detail Modal -->
+  <!-- Seat Detail & Transfer Modal -->
   <div class="modal-backdrop" id="seatModal" aria-hidden="true">
     <div class="modal-card">
       <button class="modal-close" onclick="closeSeatModal()">&times;</button>
       <div id="seatModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Printable Fee Receipt Modal -->
+  <div class="modal-backdrop" id="receiptModal" aria-hidden="true">
+    <div class="modal-card">
+      <button class="modal-close" onclick="closeReceiptModal()">&times;</button>
+      <div id="receiptBody"></div>
+      <button class="btn btn-primary btn-block" style="margin-top:16px;" onclick="window.print()">Print / Save PDF Receipt</button>
     </div>
   </div>
 
