@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "auth": "node server/authServer.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },

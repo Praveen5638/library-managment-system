@@ -22,6 +22,7 @@ import {
   Clock
 } from 'lucide-react';
 import { useApp } from '../lib/store';
+import { useAuth } from '../lib/auth';
 import { NAV_ITEMS, ROLE_META } from '../lib/constants';
 import { csvRowsForMembers, downloadCSV, feeState, formatINR } from '../lib/utils';
 import { Avatar, Badge, Button, Modal, useToast } from './ui';
@@ -119,6 +120,7 @@ export function BranchSwitcher() {
 
 function Sidebar({ onNavigate }) {
   const { state, branch, branchMembers, dispatch } = useApp();
+  const { logout } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
   const [resetOpen, setResetOpen] = useState(false);
@@ -196,6 +198,15 @@ function Sidebar({ onNavigate }) {
           </button>
           <button className="btn-ghost-sm" onClick={() => setResetOpen(true)}>
             <RotateCcw size={13} /> Reset demo
+          </button>
+          <button
+            className="btn-ghost-sm"
+            onClick={async () => {
+              await logout();
+              navigate('/manager/login', { replace: true });
+            }}
+          >
+            Sign out
           </button>
         </div>
         <div className="manager-chip">
