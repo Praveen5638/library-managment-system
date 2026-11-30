@@ -1,119 +1,155 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeftRight,
-  ArrowRight,
   CheckCircle2,
   Clock,
-  Copy,
-  Flame,
+  LayoutGrid,
   Lock,
   LogIn,
   LogOut,
   MessageCircle,
-  Phone,
-  Plus,
-  ScanLine,
-  Ticket,
+  Printer,
+  Rows3,
+  Settings2,
   Trash2,
-  UserPlus
+  UserPlus,
+  Wrench
 } from 'lucide-react';
 import { useApp } from '../lib/store';
-import { SHIFTS, SHIFT_MAP, ZONE_DEFS } from '../lib/constants';
+import { SHIFTS, SHIFT_MAP } from '../lib/constants';
 import {
   attendanceStats,
+  branchSeats,
+  branchZones,
   daysUntil,
   feeState,
   fmtDate,
-  fmtDuration,
   fmtTime,
   formatINR,
   occupantForShift,
   pad2,
-  seatById,
   seatConflict,
-  SEATS,
   shiftOccupancy,
+  shiftsOverlap,
   todayKey,
-  vacantByShift,
   waLink,
-  zoneDef,
-  zoneOccupancy
+  zoneDef
 } from '../lib/utils';
 import {
   Avatar,
   Badge,
   Button,
   CopyButton,
-  Drawer,
   EmptyState,
   Field,
   Input,
   Modal,
-  PageHead,
-  Progress,
-  Ring,
-  Segmented,
+  SearchInput,
   Select,
   useToast
 } from '../components/ui';
 import { FloorMap } from '../components/FloorMap';
+import { CapacityDrawer } from '../components/CapacityDrawer';
 import { ChairIcon } from '../components/illustrations';
 
-const ZONE_FILTERS = [{ value: 'all', label: 'All zones' }, ...ZONE_DEFS.map((z) => ({ value: z.id, label: z.name }))];
+const STATUS_FILTERS = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'vacant', label: 'Available' },
+  { value: 'occupied', label: 'Occupied' },
+  { value: 'due', label: 'Fee due' },
+  { value: 'maintenance', label: 'Maintenance' }
+];
 
 export default function SeatMap() {
   const { state, branch, branchMembers, dispatch } = useApp();
   const navigate = useNavigate();
   const toast = useToast();
+  const searchRef = useRef(null);
 
   const [shift, setShift] = useState('Morning');
   const [zoneFilter, setZoneFilter] = useState('all');
-  const [drawer, setDrawer] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  const [layoutMode, setLayoutMode] = useState('grid');
+  const [selectedSeatId, setSelectedSeatId] = useState(null);
+  const [capacityOpen, setCapacityOpen] = useState(false);
+
   const [transfer, setTransfer] = useState(null);
   const [transferShift, setTransferShift] = useState('Morning');
   const [transferSeat, setTransferSeat] = useState(null);
   const [vacate, setVacate] = useState(null);
-  const [waitlistOpen, setWaitlistOpen] = useState(false);
-  const [wl, setWl] = useState({ name: '', phone: '', exam: 'UPSC CSE', zoneId: 'silent' });
 
-  const vacantSheet = useMemo(() => vacantByShift(branchMembers), [branchMembers]);
-  const occ = useMemo(() => shiftOccupancy(branchMembers, shift), [branchMembers, shift]);
-  const zones = useMemo(() => zoneOccupancy(branchMembers, shift), [branchMembers, shift]);
+  const zones = useMemo(() => branchZones(branch), [branch]);
+  const seats = useMemo(() => branchSeats(branch), [branch]);
+  const occ = useMemo(() => shiftOccupancy(branchMembers, shift, branch), [branchMembers, shift, branch]);
+  const dueCount = useMemo(
+    () => seats.filter((s) => {
+      if (s.maintenance) return false;
+      const m = occupantForShift(branchMembers, s.id, shift);
+      return m && feeState(m) !== 'paid';
+    }).length,
+    [seats, branchMembers, shift]
+  );
 
-  const copyText = useMemo(() => {
-    const lines = vacantSheet.map((v) => {
-      const list = v.seats.length ? v.seats.map((n) => `#${pad2(n)}`).join(', ') : 'FULL — waitlist open';
-      return `${SHIFT_MAP[v.shift].label} (${SHIFT_MAP[v.shift].time}): ${v.vacant} vacant\n${list}`;
+  const zoneFilterOptions = useMemo(
+    () => [{ value: 'all', label: 'All zones' }, ...zones.map((z) => ({ value: z.id, label: z.name }))],
+    [zones]
+  );
+
+  // Keyboard shortcuts: / focuses search, A opens Manage Capacity, Esc clears selection
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === '/') {
+        e.preventDefault();
+        searchRef.current?.querySelector('input')?.focus();
+      } else if (e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setCapacityOpen(true);
+      } else if (e.key === 'Escape') {
+        setSelectedSeatId(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const selectedSeat = useMemo(
+    () => seats.find((s) => s.id === selectedSeatId) || seats[0] || null,
+    [seats, selectedSeatId]
+  );
+  const selectedMember = selectedSeat && !selectedSeat.maintenance
+    ? occupantForShift(branchMembers, selectedSeat.id, shift)
+    : null;
+  const selectedZone = selectedSeat ? zoneDef(selectedSeat.zoneId, branch) : null;
+  const memberStats = selectedMember ? attendanceStats(selectedMember, state.attendance) : null;
+  const memberFee = selectedMember ? feeState(selectedMember) : null;
+
+  const shiftBreakdown = useMemo(() => {
+    if (!selectedSeat) return [];
+    return ['Morning', 'Afternoon', 'Evening', 'Night'].map((sId) => {
+      const occMem = occupantForShift(branchMembers, selectedSeat.id, sId);
+      const conflictsFullDay = Boolean(occMem && shiftsOverlap('Full Day', sId));
+      return { shift: sId, member: occMem, conflictsFullDay };
     });
-    return `${branch.name} — Vacant seats (${fmtDate(todayKey())})\n\n${lines.join('\n\n')}\n\nBook: ${branch.phone}\nUPI: ${branch.upiId}`;
-  }, [vacantSheet, branch]);
+  }, [selectedSeat, branchMembers]);
 
-  const openDrawer = (seat, member) => {
-    setDrawer({ seat, member });
-  };
-
-  const closeDrawer = () => setDrawer(null);
-
-  const drawerMember = drawer?.member;
-  const drawerSeat = drawer?.seat;
-  const stats = drawerMember ? attendanceStats(drawerMember, state.attendance) : null;
-  const memberFee = drawerMember ? feeState(drawerMember) : null;
-
-  const currentShiftFull = vacantSheet.find((v) => v.shift === shift)?.vacant === 0;
+  const fullDayConflictShift = shiftBreakdown.find((b) => b.member)?.shift || null;
 
   const startTransfer = (member) => {
     setTransfer(member);
     setTransferShift(member.shift);
     setTransferSeat(member.seat);
-    closeDrawer();
   };
 
   const transferOptions = useMemo(() => {
     if (!transfer) return [];
-    return SEATS.filter(
+    return seats.filter(
       (s) =>
-        !seatConflict(state.members, {
+        !s.maintenance &&
+        !seatConflict(branchMembers, {
           seat: s.id,
           shift: transferShift,
           startKey: transfer.startedAt,
@@ -121,387 +157,384 @@ export default function SeatMap() {
           ignoreId: transfer.id
         })
     );
-  }, [transfer, transferShift, state.members]);
+  }, [transfer, transferShift, branchMembers, seats]);
 
   const confirmTransfer = () => {
     if (!transfer || !transferSeat) return;
-    const clash = seatConflict(state.members, {
-      seat: transferSeat,
-      shift: transferShift,
-      startKey: transfer.startedAt,
-      endKey: transfer.validTill,
-      ignoreId: transfer.id
-    });
-    if (clash) {
-      toast(`Seat ${pad2(transferSeat)} is already locked by ${clash.name} for an overlapping shift.`, 'error');
-      return;
-    }
+    const seatObj = seats.find((s) => s.id === Number(transferSeat));
     dispatch({
       type: 'TRANSFER_MEMBER',
       id: transfer.id,
-      seat: transferSeat,
-      shift: transferShift,
-      zoneId: seatById(transferSeat).zoneId
+      seat: Number(transferSeat),
+      zoneId: seatObj?.zoneId || transfer.zoneId,
+      shift: transferShift
     });
-    toast(`${transfer.name} moved to Seat ${pad2(transferSeat)} · ${transferShift}`);
+    toast(`${transfer.name} moved to ${seatObj?.code || `Seat #${pad2(transferSeat)}`} (${transferShift})`);
     setTransfer(null);
   };
 
-  const doVacate = () => {
-    if (!vacate) return;
-    dispatch({ type: 'DELETE_MEMBER', id: vacate.id });
-    toast(`Seat ${pad2(vacate.seat)} released. ${vacate.name} removed from active members.`, 'info');
-    setVacate(null);
-  };
-
-  const toggleAttendance = (member) => {
-    const open = attendanceStats(member, state.attendance).open;
-    dispatch({ type: 'CHECK_ATTENDANCE', payload: { memberId: member.id, branchId: member.branchId } });
-    toast(`${member.name} ${open ? 'checked out' : 'checked in'} · Seat ${pad2(member.seat)}`, open ? 'info' : 'success');
-    setDrawer((d) => (d ? { ...d } : d));
-  };
-
-  const submitWaitlist = () => {
-    if (!wl.name.trim() || wl.phone.trim().length < 10) {
-      toast('Name and a 10-digit phone are required for a reservation.', 'error');
-      return;
-    }
-    dispatch({
-      type: 'ADD_WAITLIST',
-      entry: {
-        id: `wl_${Date.now()}`,
-        branchId: branch.id,
-        name: wl.name.trim(),
-        phone: wl.phone.trim(),
-        exam: wl.exam,
-        zoneId: wl.zoneId,
-        shift,
-        note: 'Reserved from seat map — ₹200 token collected',
-        token: 200,
-        tokenMode: 'UPI',
-        status: 'waiting',
-        createdAt: todayKey()
-      }
-    });
-    toast(`${wl.name} added to the ${shift} waitlist · ₹200 token logged`);
-    setWaitlistOpen(false);
-    setWl({ name: '', phone: '', exam: 'UPSC CSE', zoneId: 'silent' });
-  };
+  const copyVacantText = useMemo(() => {
+    const vacant = seats.filter((s) => !s.maintenance && !occupantForShift(branchMembers, s.id, shift));
+    const list = vacant.map((s) => s.code || `#${pad2(s.id)}`).join(', ');
+    return `${branch.name} — ${shift} Vacant Seats (${fmtDate(todayKey())}): ${vacant.length}/${seats.length}\n${list || 'Housefull'}`;
+  }, [seats, branchMembers, shift, branch.name]);
 
   return (
-    <>
-      <PageHead
-        title="Seat map & vacant sheet"
-        subtitle="Floor-plan view with smart shift conflict locking. Full Day locks Morning, Afternoon and Evening; Night overlaps only Evening's tail."
-        chip={<span className="live-chip"><i className="live-dot" /> Scanner active</span>}
-        actions={
-          <>
-            <CopyButton text={copyText} label="Copy vacant list" toastMessage="Vacant seat sheet copied for WhatsApp" />
-            <Button size="sm" icon={<Plus size={15} />} onClick={() => navigate('/onboarding')}>Book a seat</Button>
-          </>
+    <div className="sm-page">
+      {/* Page Title Row */}
+      <header className="sm-header">
+        <div>
+          <span className="sm-breadcrumb">Library / Seat Matrix</span>
+          <h1 className="display-heading">Seat Matrix</h1>
+          <p className="sm-subtitle">Manage capacity, shifts and seat availability across {branch.name}.</p>
+        </div>
+        <div className="sm-header-actions">
+          <CopyButton text={copyVacantText} label="Copy Vacant" />
+          <Button variant="outline" size="sm" icon={<Printer size={14} />} onClick={() => window.print()}>
+            Print Vacant Sheet
+          </Button>
+          <Button size="sm" icon={<Settings2 size={15} />} onClick={() => setCapacityOpen(true)}>
+            Manage Capacity
+          </Button>
+        </div>
+      </header>
+
+      {/* Compact Capacity Overview Strip */}
+      <section className="sm-cap-strip" aria-label="Capacity summary">
+        <div className="sm-cap-item">
+          <span>Total Active Seats</span>
+          <strong className="mono">{occ.total}</strong>
+        </div>
+        <div className="sm-cap-item is-green">
+          <span>Available ({shift})</span>
+          <strong className="mono">{occ.vacant}</strong>
+        </div>
+        <div className="sm-cap-item is-indigo">
+          <span>Occupied</span>
+          <strong className="mono">{occ.occupied}</strong>
+        </div>
+        <div className="sm-cap-item is-amber">
+          <span>Fee Due</span>
+          <strong className="mono">{dueCount}</strong>
+        </div>
+        <div className="sm-cap-item is-slate">
+          <span>Maintenance</span>
+          <strong className="mono">{occ.maintenance}</strong>
+        </div>
+      </section>
+
+      {/* Shift Control & Filter Toolbar */}
+      <section className="sm-toolbar">
+        <div className="sm-shift-seg" role="tablist" aria-label="Shift selector">
+          {SHIFTS.map((s) => {
+            const sOcc = shiftOccupancy(branchMembers, s.id, branch);
+            return (
+              <button
+                key={s.id}
+                role="tab"
+                aria-selected={shift === s.id}
+                className={`sm-shift-btn ${shift === s.id ? 'active' : ''}`}
+                onClick={() => setShift(s.id)}
+              >
+                <span>{s.label}</span>
+                <small className="mono">{sOcc.vacant} free</small>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="sm-filters" ref={searchRef}>
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search seat or member… (/)"
+          />
+          <Select value={zoneFilter} onChange={setZoneFilter} options={zoneFilterOptions} aria-label="Filter by zone" />
+          <Select value={statusFilter} onChange={setStatusFilter} options={STATUS_FILTERS} aria-label="Filter by status" />
+          <div className="sm-view-toggle" role="group" aria-label="Layout mode">
+            <button
+              type="button"
+              className={layoutMode === 'grid' ? 'active' : ''}
+              onClick={() => setLayoutMode('grid')}
+              title="Responsive Grid View"
+            >
+              <LayoutGrid size={14} /> Grid
+            </button>
+            <button
+              type="button"
+              className={layoutMode === 'floor' ? 'active' : ''}
+              onClick={() => setLayoutMode('floor')}
+              title="Floor Plan Rows"
+            >
+              <Rows3 size={14} /> Floor
+            </button>
+          </div>
+          {(search || zoneFilter !== 'all' || statusFilter !== 'all') && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch('');
+                setZoneFilter('all');
+                setStatusFilter('all');
+              }}
+            >
+              Clear
+            </Button>
+          )}
+        </div>
+      </section>
+
+      {/* Compact Legend */}
+      <div className="sm-legend" aria-label="Seat status legend">
+        <span><i className="leg-dot is-vacant" /> Available</span>
+        <span><i className="leg-dot is-occupied" /> Occupied</span>
+        <span><i className="leg-dot is-due" /> Fee Due</span>
+        <span><i className="leg-dot is-maint" /> Maintenance</span>
+        <span><i className="leg-dot is-locked" /> Full-Day Lock</span>
+      </div>
+
+      {/* Main Two-Column Workspace */}
+      <div className="seat-workspace">
+        <div className="seat-workspace__matrix">
+          {seats.length === 0 ? (
+            <EmptyState
+              art={<ChairIcon size={48} />}
+              title="Set up your library seats"
+              desc="Add your total capacity and organise seats into zones. Your seat matrix will be created automatically."
+              action={<Button onClick={() => setCapacityOpen(true)}>Configure Seats</Button>}
+            />
+          ) : (
+            <FloorMap
+              branch={branch}
+              members={branchMembers}
+              shift={shift}
+              selectedSeatId={selectedSeat?.id}
+              onSeatClick={(seat) => setSelectedSeatId(seat.id)}
+              zoneFilter={zoneFilter}
+              statusFilter={statusFilter}
+              search={search}
+              layoutMode={layoutMode}
+            />
+          )}
+        </div>
+
+        {/* Sticky Seat Inspector */}
+        <aside className="seat-workspace__inspector" aria-label="Selected seat inspector">
+          {selectedSeat ? (
+            <div className="sm-inspector-card">
+              <div className="sm-insp-head">
+                <div>
+                  <span className="sm-insp-zone">{selectedZone?.name}</span>
+                  <h2 className="mono sm-insp-num">{selectedSeat.code || `Seat ${pad2(selectedSeat.id)}`}</h2>
+                </div>
+                <Badge
+                  tone={
+                    selectedSeat.maintenance
+                      ? 'slate'
+                      : !selectedMember
+                      ? 'green'
+                      : memberFee === 'paid'
+                      ? 'indigo'
+                      : 'amber'
+                  }
+                  dot
+                >
+                  {selectedSeat.maintenance ? 'Maintenance' : !selectedMember ? 'Available' : memberFee === 'paid' ? 'Occupied' : 'Fee due'}
+                </Badge>
+              </div>
+
+              {/* 4-Shift Availability Timeline for Full-Day Clarity */}
+              <div className="sm-shift-timeline">
+                <span className="sm-insp-label">4-Shift Availability</span>
+                <div className="sm-timeline-grid">
+                  {shiftBreakdown.map((b) => (
+                    <div
+                      key={b.shift}
+                      className={`sm-tl-cell ${selectedSeat.maintenance ? 'is-maint' : b.member ? 'is-busy' : 'is-free'}`}
+                    >
+                      <span>{b.shift.slice(0, 3)}</span>
+                      <strong>{selectedSeat.maintenance ? 'Maint' : b.member ? 'Busy' : 'Free'}</strong>
+                    </div>
+                  ))}
+                </div>
+                {shift === 'Full Day' && fullDayConflictShift && !selectedSeat.maintenance && (
+                  <p className="sm-conflict-msg">
+                    <Lock size={12} /> Unavailable for Full Day — booked in {fullDayConflictShift}.
+                  </p>
+                )}
+              </div>
+
+              {selectedSeat.maintenance ? (
+                <div className="sm-insp-body">
+                  <p className="muted-sm">This seat is currently blocked for maintenance and cannot be allocated.</p>
+                  <Button
+                    className="home-full-btn"
+                    icon={<CheckCircle2 size={15} />}
+                    onClick={() => {
+                      dispatch({ type: 'TOGGLE_SEAT_MAINTENANCE', branchId: branch.id, seatId: selectedSeat.id, maintenance: false });
+                      toast(`${selectedSeat.code || `Seat ${pad2(selectedSeat.id)}`} marked Available`);
+                    }}
+                  >
+                    Mark Available
+                  </Button>
+                </div>
+              ) : selectedMember ? (
+                <div className="sm-insp-body">
+                  <div className="sm-insp-member">
+                    <Avatar name={selectedMember.name} photo={selectedMember.photo} size={40} />
+                    <div>
+                      <strong>{selectedMember.name}</strong>
+                      <span>{selectedMember.exam} · {selectedMember.shift}</span>
+                    </div>
+                  </div>
+
+                  <div className="sm-insp-facts">
+                    <div><span>Valid till</span><strong className="mono">{fmtDate(selectedMember.validTill)}</strong></div>
+                    <div><span>Monthly fee</span><strong className="mono">{formatINR(selectedMember.monthlyFee)}</strong></div>
+                    <div>
+                      <span>Today</span>
+                      <strong className="mono">
+                        {memberStats?.open ? `In since ${fmtTime(memberStats.open.inAt)}` : 'Not inside'}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="sm-insp-actions">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={memberStats?.open ? <LogOut size={14} /> : <LogIn size={14} />}
+                      onClick={() => {
+                        dispatch({ type: 'CHECK_ATTENDANCE', payload: { memberId: selectedMember.id, branchId: branch.id } });
+                        toast(`${selectedMember.name} ${memberStats?.open ? 'checked out' : 'checked in'}`);
+                      }}
+                    >
+                      {memberStats?.open ? 'Check Out' : 'Check In'}
+                    </Button>
+                    <Button variant="outline" size="sm" icon={<ArrowLeftRight size={14} />} onClick={() => startTransfer(selectedMember)}>
+                      Transfer
+                    </Button>
+                    <a
+                      className="btn btn-outline btn-sm"
+                      href={waLink(selectedMember.phone, `Hello ${selectedMember.name}, update from ${branch.name} regarding Seat ${selectedSeat.code || pad2(selectedSeat.id)}.`)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <MessageCircle size={14} /> WhatsApp
+                    </a>
+                    <Button variant="danger" size="sm" icon={<Trash2 size={14} />} onClick={() => setVacate(selectedMember)}>
+                      Release
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="sm-insp-body">
+                  <p className="muted-sm">
+                    Open for <strong>{shift}</strong> ({SHIFT_MAP[shift]?.time}). Allocate a new student directly to this desk.
+                  </p>
+                  <div className="sm-insp-stack">
+                    <Button
+                      className="home-full-btn"
+                      icon={<UserPlus size={15} />}
+                      onClick={() => navigate(`/onboarding?seat=${selectedSeat.id}&shift=${encodeURIComponent(shift)}`)}
+                    >
+                      Allocate Seat
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={<Wrench size={14} />}
+                      onClick={() => {
+                        dispatch({ type: 'TOGGLE_SEAT_MAINTENANCE', branchId: branch.id, seatId: selectedSeat.id, maintenance: true });
+                        toast(`${selectedSeat.code || `Seat ${pad2(selectedSeat.id)}`} marked Maintenance`);
+                      }}
+                    >
+                      Mark Maintenance
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
+        </aside>
+      </div>
+
+      {/* Manage Capacity Drawer */}
+      <CapacityDrawer
+        open={capacityOpen}
+        onClose={() => setCapacityOpen(false)}
+        branch={branch}
+        branchMembers={branchMembers}
+        onSave={({ zones: nextZones, seats: nextSeats }) =>
+          dispatch({ type: 'SAVE_BRANCH_CAPACITY', branchId: branch.id, zones: nextZones, seats: nextSeats })
         }
       />
 
-      <div className="seats-toolbar card">
-        <div className="toolbar-block">
-          <span className="toolbar-label">Shift</span>
-          <Segmented
-            size="sm"
-            value={shift}
-            onChange={setShift}
-            options={SHIFTS.map((s) => ({ value: s.id, label: s.label, count: shiftOccupancy(branchMembers, s.id).vacant }))}
-          />
-        </div>
-        <div className="toolbar-block">
-          <span className="toolbar-label">Zone</span>
-          <select className="select select-sm" value={zoneFilter} onChange={(e) => setZoneFilter(e.target.value)}>
-            {ZONE_FILTERS.map((z) => <option key={z.value} value={z.value}>{z.label}</option>)}
-          </select>
-        </div>
-        <div className="toolbar-stats">
-          <div><strong className="mono">{pad2(occ.occupied)}</strong><span>occupied</span></div>
-          <div><strong className="mono">{pad2(occ.vacant)}</strong><span>vacant</span></div>
-          <div><Ring value={occ.pct} size={46} stroke={6} tone={currentShiftFull ? 'coral' : 'indigo'}><span className="mono ring-small">{occ.pct}%</span></Ring></div>
-        </div>
-      </div>
-
-      <div className="legend-row card">
-        <span><i className="legend-dot vacant" /> Vacant</span>
-        <span><i className="legend-dot occupied" /> Occupied · paid</span>
-        <span><i className="legend-dot due" /> Fee due / expiring</span>
-        <span className="legend-hint"><ChairIcon size={14} /> Click a seat to inspect, transfer or book</span>
-      </div>
-
-      <div className="seat-layout">
-        <div className="card floor-card">
-          <div className="card-head">
-            <div>
-              <h3>{SHIFT_MAP[shift].label} shift · live layout</h3>
-              <p>{SHIFT_MAP[shift].time} · {branch.name}</p>
-            </div>
-            {currentShiftFull ? (
-              <Button variant="outline" size="sm" icon={<Ticket size={14} />} onClick={() => setWaitlistOpen(true)}>Waitlist</Button>
-            ) : (
-              <Badge tone="green" dot>{occ.vacant} seats open</Badge>
-            )}
-          </div>
-          <FloorMap members={branchMembers} shift={shift} zoneFilter={zoneFilter} onSeatClick={openDrawer} />
-          <div className="zone-footer">
-            {zones.map((z) => (
-              <div key={z.id} className="zone-foot-item">
-                <span>{z.name}</span>
-                <Progress value={z.pct} height={5} tone={z.tone} />
-                <span className="mono">{z.occupied}/{z.total}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="card vacant-card">
-          <div className="card-head">
-            <div>
-              <h3>Shift-wise vacant sheet</h3>
-              <p>Exact seat numbers, ready to paste in WhatsApp.</p>
-            </div>
-            <CopyButton text={copyText} label="Copy all" toastMessage="Full sheet copied" />
-          </div>
-          <div className="vacant-list">
-            {vacantSheet.map((v) => {
-              const full = v.vacant === 0;
-              return (
-                <div key={v.shift} className={`vacant-row${shift === v.shift ? ' active' : ''}`}>
-                  <div className="vacant-row-head">
-                    <div>
-                      <strong>{SHIFT_MAP[v.shift].label}</strong>
-                      <span className="mono">{SHIFT_MAP[v.shift].time}</span>
-                    </div>
-                    <Badge tone={full ? 'coral' : 'green'}>{full ? 'Full' : `${v.vacant} vacant`}</Badge>
-                  </div>
-                  <div className="vacant-chips">
-                    {full ? (
-                      <button className="link-btn" onClick={() => { setShift(v.shift); setWaitlistOpen(true); }}>
-                        <Ticket size={13} /> Open waitlist (₹200 token)
-                      </button>
-                    ) : (
-                      v.seats.map((n) => (
-                        <button
-                          key={n}
-                          className="vacant-chip mono"
-                          title={`Book seat ${pad2(n)} for ${v.shift}`}
-                          onClick={() => navigate(`/onboarding?shift=${encodeURIComponent(v.shift)}&seat=${n}`)}
-                        >
-                          {pad2(n)}
-                        </button>
-                      ))
-                    )}
-                  </div>
-                  <div className="vacant-foot">
-                    <span className="mono">{v.occupied}/{v.total} filled</span>
-                    <button className="link-btn" onClick={() => setShift(v.shift)}>View map <ArrowRight size={12} /></button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Seat detail drawer */}
-      <Drawer
-        open={!!drawer}
-        onClose={closeDrawer}
-        title={drawerSeat ? `Seat ${pad2(drawerSeat.id)} · ${zoneDef(drawerSeat.zoneId).name}` : ''}
-        subtitle={drawerSeat ? `${zoneDef(drawerSeat.zoneId).floor} · viewing ${shift} shift` : ''}
+      {/* Transfer Modal */}
+      <Modal
+        open={Boolean(transfer)}
+        onClose={() => setTransfer(null)}
+        title={`Transfer ${transfer?.name || ''}`}
+        subtitle="Only conflict-free seats are listed for the selected shift."
         footer={
-          drawerMember ? (
-            <div className="drawer-actions">
-              <Button
-                variant={stats?.open ? 'outline' : 'green'}
-                icon={stats?.open ? <LogOut size={15} /> : <LogIn size={15} />}
-                onClick={() => toggleAttendance(drawerMember)}
-              >
-                {stats?.open ? 'Check out now' : 'Check in now'}
-              </Button>
-              <Button
-                variant="primary"
-                icon={<CheckCircle2 size={15} />}
-                onClick={() => { closeDrawer(); navigate(`/fees?collect=${drawerMember.id}`); }}
-              >
-                Collect fee
-              </Button>
-            </div>
-          ) : (
-            <div className="drawer-actions">
-              <Button
-                variant="green"
-                icon={<UserPlus size={15} />}
-                onClick={() => { closeDrawer(); navigate(`/onboarding?shift=${encodeURIComponent(shift)}&seat=${drawerSeat.id}`); }}
-              >
-                Onboard at this seat
-              </Button>
-              {currentShiftFull && (
-                <Button variant="outline" icon={<Ticket size={15} />} onClick={() => { closeDrawer(); setWaitlistOpen(true); }}>Waitlist</Button>
-              )}
-            </div>
-          )
+          <>
+            <Button variant="ghost" onClick={() => setTransfer(null)}>Cancel</Button>
+            <Button onClick={confirmTransfer} disabled={!transferSeat}>Confirm Transfer</Button>
+          </>
         }
       >
-        {drawerMember ? (
-          <>
-            <div className="drawer-person">
-              <Avatar name={drawerMember.name} photo={drawerMember.photo} size={52} />
-              <div>
-                <h4>{drawerMember.name}</h4>
-                <p>{drawerMember.exam} · {drawerMember.memberId}</p>
-              </div>
-              <Badge tone={memberFee === 'paid' ? 'green' : memberFee === 'expiring' ? 'amber' : 'coral'} dot>
-                {memberFee === 'paid' ? 'Paid' : memberFee === 'expiring' ? 'Expiring' : memberFee === 'overdue' ? 'Overdue' : 'Pending'}
-              </Badge>
-            </div>
-
-            <div className="drawer-meta">
-              <div><span><Clock size={13} /> Shift</span><strong>{drawerMember.shift} · {SHIFT_MAP[drawerMember.shift].time}</strong></div>
-              <div><span><Phone size={13} /> WhatsApp</span><strong className="mono">{drawerMember.phone}</strong></div>
-              <div><span><Lock size={13} /> Locker</span><strong>{drawerMember.locker || 'Not assigned'}</strong></div>
-              <div><span><Flame size={13} /> Streak</span><strong>{stats?.streak || 0} days</strong></div>
-            </div>
-
-            <div className="drawer-stats">
-              <div><span>Today</span><strong className="mono">{fmtDuration(stats?.todayMins || 0)}</strong></div>
-              <div><span>This month</span><strong className="mono">{stats?.monthDays || 0} days</strong></div>
-              <div><span>Attendance</span><strong className="mono">{stats?.pct || 0}%</strong></div>
-            </div>
-
-            <div className={`fee-strip ${memberFee}`}>
-              <div>
-                <span>Monthly fee</span>
-                <strong>{formatINR(drawerMember.monthlyFee)}</strong>
-              </div>
-              <div>
-                <span>Valid till</span>
-                <strong className="mono">{fmtDate(drawerMember.validTill)}</strong>
-                <small>{daysUntil(drawerMember.validTill) < 0 ? `${Math.abs(daysUntil(drawerMember.validTill))} days overdue` : `${daysUntil(drawerMember.validTill)} days left`}</small>
-              </div>
-            </div>
-
-            <div className="drawer-actions secondary">
-              <Button variant="outline" size="sm" icon={<CheckCircle2 size={14} />} onClick={() => { closeDrawer(); navigate(`/fees?receipt=${drawerMember.id}`); }}>Receipt</Button>
-              <a className="btn btn-outline btn-sm" href={waLink(drawerMember.phone, `Hello ${drawerMember.name}, reminder from ${branch.name}: seat ${pad2(drawerMember.seat)} fee ${formatINR(drawerMember.monthlyFee)} is due on ${fmtDate(drawerMember.validTill)}.`)} target="_blank" rel="noreferrer">
-                <MessageCircle size={14} /> Reminder
-              </a>
-              <Button variant="outline" size="sm" icon={<ArrowLeftRight size={14} />} onClick={() => startTransfer(drawerMember)}>Transfer</Button>
-            </div>
-            <button className="danger-link" onClick={() => { setVacate(drawerMember); closeDrawer(); }}>
-              <Trash2 size={14} /> Vacate seat & remove member
-            </button>
-          </>
-        ) : drawerSeat ? (
-          <>
-            <div className="seat-open-hero">
-              <span className="seat-open-num mono">{pad2(drawerSeat.id)}</span>
-              <div>
-                <h4>Available desk</h4>
-                <p>{zoneDef(drawerSeat.zoneId).name} · {zoneDef(drawerSeat.zoneId).floor}</p>
-              </div>
-              <Badge tone="green" dot>Vacant</Badge>
-            </div>
-            <div className="seat-avail-list">
-              <span className="drawer-section-label">Availability at this desk</span>
-              {SHIFTS.map((s) => {
-                const occupant = occupantForShift(branchMembers, drawerSeat.id, s.id);
-                return (
-                  <div key={s.id} className={`seat-avail${occupant ? ' taken' : ''}`}>
-                    <span className="mono">{s.time}</span>
-                    <strong>{s.label}</strong>
-                    <span>{occupant ? occupant.name : 'Open'}</span>
-                    {occupant ? <Badge tone="indigo">Locked</Badge> : <Badge tone="green">Bookable</Badge>}
-                  </div>
-                );
-              })}
-            </div>
-            <p className="drawer-note">
-              Full Day bookings auto-lock Morning, Afternoon and Evening. The conflict engine checks date overlap before every booking.
-            </p>
-          </>
-        ) : null}
-      </Drawer>
-
-      {/* Transfer modal */}
-      <Modal
-        open={!!transfer}
-        onClose={() => setTransfer(null)}
-        title="Transfer seat / change shift"
-        subtitle={transfer ? `${transfer.name} · currently Seat ${pad2(transfer.seat)} (${transfer.shift})` : ''}
-        footer={<div className="row-actions end"><Button variant="outline" onClick={() => setTransfer(null)}>Cancel</Button><Button onClick={confirmTransfer} disabled={!transferSeat}>Confirm transfer</Button></div>}
-      >
-        <div className="form-row">
-          <Field label="New shift">
-            <Select value={transferShift} onChange={(e) => { setTransferShift(e.target.value); setTransferSeat(null); }}>
-              {SHIFTS.map((s) => <option key={s.id} value={s.id}>{s.label} ({s.time})</option>)}
-            </Select>
+        <div className="modal-form">
+          <Field label="Target Shift">
+            <Select
+              value={transferShift}
+              onChange={(v) => {
+                setTransferShift(v);
+                setTransferSeat(null);
+              }}
+              options={SHIFTS.map((s) => ({ value: s.id, label: `${s.label} (${s.time})` }))}
+            />
           </Field>
-          <Field label="Available seats" hint={`${transferOptions.length} seats conflict-free`}>
-            <span className="select-like mono">{transferSeat ? `Seat ${pad2(transferSeat)}` : 'Pick below'}</span>
+          <Field label="Target Seat">
+            <Select
+              value={transferSeat || ''}
+              onChange={(v) => setTransferSeat(Number(v))}
+              options={[
+                { value: '', label: 'Select available seat…' },
+                ...transferOptions.map((s) => ({
+                  value: s.id,
+                  label: `${s.code || `Seat ${pad2(s.id)}`} · ${zoneDef(s.zoneId, branch).name}`
+                }))
+              ]}
+            />
           </Field>
         </div>
-        <div className="seat-picker-grid">
-          {transferOptions.map((s) => (
-            <button
-              key={s.id}
-              className={`seat-pick monoTile${transferSeat === s.id ? ' active' : ''}${transfer?.seat === s.id ? ' current' : ''}`}
-              onClick={() => setTransferSeat(s.id)}
-              type="button"
-            >
-              {pad2(s.id)}
-              <small>{zoneDef(s.zoneId).name.split(' ')[0]}</small>
-            </button>
-          ))}
-        </div>
-        {transfer?.seat === transferSeat && <p className="form-note">This is the student&apos;s current seat. Pick another desk or change the shift.</p>}
       </Modal>
 
-      {/* Vacate confirm */}
+      {/* Release / Vacate Confirm */}
       <Modal
-        open={!!vacate}
+        open={Boolean(vacate)}
         onClose={() => setVacate(null)}
-        title="Vacate this seat?"
-        subtitle="The seat becomes instantly available for booking. Fee and attendance history stay saved."
-        footer={<div className="row-actions end"><Button variant="outline" onClick={() => setVacate(null)}>Keep member</Button><Button variant="danger" onClick={doVacate}>Vacate seat</Button></div>}
+        title="Release Seat?"
+        subtitle={`This will remove ${vacate?.name} from Seat ${pad2(vacate?.seat)} and mark the seat available.`}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setVacate(null)}>Cancel</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                dispatch({ type: 'DELETE_MEMBER', id: vacate.id });
+                toast(`${vacate.name} released`);
+                setVacate(null);
+              }}
+            >
+              Release Seat
+            </Button>
+          </>
+        }
       >
-        {vacate && (
-          <div className="confirm-card">
-            <Avatar name={vacate.name} photo={vacate.photo} size={42} />
-            <div><strong>{vacate.name}</strong><span>Seat {pad2(vacate.seat)} · {vacate.shift} · {vacate.exam}</span></div>
-          </div>
-        )}
+        <p className="muted-sm">Payment history and attendance records remain preserved in the branch ledger.</p>
       </Modal>
-
-      {/* Waitlist modal */}
-      <Modal
-        open={waitlistOpen}
-        onClose={() => setWaitlistOpen(false)}
-        title="Reserve a seat · ₹200 token"
-        subtitle={`${SHIFT_MAP[shift].label} shift is full. Capture a token advance to hold the waitlist spot.`}
-        footer={<div className="row-actions end"><Button variant="outline" onClick={() => setWaitlistOpen(false)}>Cancel</Button><Button onClick={submitWaitlist}>Save reservation</Button></div>}
-      >
-        <div className="form-row">
-          <Field label="Student name"><Input value={wl.name} onChange={(e) => setWl({ ...wl, name: e.target.value })} placeholder="e.g. Shalini Rastogi" /></Field>
-          <Field label="WhatsApp number"><Input value={wl.phone} onChange={(e) => setWl({ ...wl, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} placeholder="98XXXXXXXX" /></Field>
-        </div>
-        <div className="form-row">
-          <Field label="Exam target">
-            <Select value={wl.exam} onChange={(e) => setWl({ ...wl, exam: e.target.value })}>
-              {['UPSC CSE', 'UPPSC / PCS', 'SSC CGL / CHSL', 'Judiciary (PCS-J)', 'NEET', 'Other Competitive'].map((x) => <option key={x}>{x}</option>)}
-            </Select>
-          </Field>
-          <Field label="Preferred zone">
-            <Select value={wl.zoneId} onChange={(e) => setWl({ ...wl, zoneId: e.target.value })}>
-              {ZONE_DEFS.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
-            </Select>
-          </Field>
-        </div>
-        <div className="token-note"><Ticket size={16} /> Token ₹200 · adjust against first month fee on conversion.</div>
-      </Modal>
-    </>
+    </div>
   );
 }

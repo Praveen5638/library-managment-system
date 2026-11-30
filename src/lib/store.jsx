@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
 import { createInitialState } from './seed';
-import { addMonthsToKey, daysUntil, todayKey, uid } from './utils';
+import { addMonthsToKey, buildSeats, daysUntil, todayKey, uid } from './utils';
 
 const STORAGE_KEY = 'studydesk_pro_v3';
 const STATE_VERSION = 3;
@@ -184,6 +184,31 @@ function reducer(state, action) {
       return {
         ...state,
         branches: state.branches.map((b) => (b.id === action.id ? { ...b, ...action.patch } : b))
+      };
+
+    case 'SAVE_BRANCH_CAPACITY':
+      return {
+        ...state,
+        branches: state.branches.map((b) =>
+          b.id === action.branchId ? { ...b, zones: action.zones, seats: action.seats } : b
+        )
+      };
+
+    case 'TOGGLE_SEAT_MAINTENANCE':
+      return {
+        ...state,
+        branches: state.branches.map((b) => {
+          if (b.id !== action.branchId) return b;
+          const currentSeats = Array.isArray(b.seats) ? b.seats : buildSeats();
+          return {
+            ...b,
+            seats: currentSeats.map((s) =>
+              s.id === action.seatId
+                ? { ...s, maintenance: action.maintenance, maintenanceNote: action.note || '' }
+                : s
+            )
+          };
+        })
       };
 
     case 'UPDATE_SETTINGS':

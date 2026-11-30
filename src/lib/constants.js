@@ -97,7 +97,7 @@ export const NAV_ITEMS = [
   {
     group: 'Floor Operations',
     items: [
-      { to: '/', label: 'Dashboard', icon: 'dashboard' },
+      { to: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
       { to: '/seats', label: 'Seat Map', icon: 'map' },
       { to: '/onboarding', label: 'New Admission', icon: 'userPlus' },
       { to: '/attendance', label: 'QR Attendance', icon: 'qr' }

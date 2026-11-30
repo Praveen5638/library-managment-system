@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { AppProvider } from './lib/store';
 import { ToastProvider } from './components/ui';
 import { ManagerShell } from './components/layout';
+import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
 import SeatMap from './pages/SeatMap';
 import Onboarding from './pages/Onboarding';
@@ -29,8 +30,9 @@ export default function App() {
         <BrowserRouter>
           <ScrollToTop />
           <Routes>
+            <Route index element={<Home />} />
             <Route element={<ManagerShell />}>
-              <Route index element={<Dashboard />} />
+              <Route path="dashboard" element={<Dashboard />} />
               <Route path="seats" element={<SeatMap />} />
               <Route path="onboarding" element={<Onboarding />} />
               <Route path="attendance" element={<Attendance />} />

@@ -137,16 +137,19 @@ export function occupantForShift(members, seat, shift) {
   return members.find((m) => m.seat === Number(seat) && shiftsOverlap(m.shift, shift)) || null;
 }
 
-export function vacantSeatIds(members, shift) {
-  return buildSeats()
-    .map((s) => s.id)
-    .filter((id) => !occupantForShift(members, id, shift));
+export function vacantSeatIds(members, shift, branch = null) {
+  return branchSeats(branch)
+    .filter((s) => !s.maintenance && !occupantForShift(members, s.id, shift))
+    .map((s) => s.id);
 }
 
-export function shiftOccupancy(members, shift) {
-  const total = buildSeats().length;
-  const occupied = buildSeats().filter((s) => occupantForShift(members, s.id, shift)).length;
-  return { total, occupied, vacant: total - occupied, pct: total ? Math.round((occupied / total) * 100) : 0 };
+export function shiftOccupancy(members, shift, branch = null) {
+  const seats = branchSeats(branch);
+  const total = seats.length;
+  const maintenance = seats.filter((s) => s.maintenance).length;
+  const occupied = seats.filter((s) => !s.maintenance && occupantForShift(members, s.id, shift)).length;
+  const vacant = Math.max(0, total - occupied - maintenance);
+  return { total, occupied, maintenance, vacant, pct: total ? Math.round((occupied / total) * 100) : 0 };
 }
 
 /* ————— seats & zones ————— */
@@ -154,34 +157,49 @@ export function buildSeats() {
   const seats = [];
   let n = 0;
   ZONE_DEFS.forEach((z) => {
+    const prefix = z.id === 'silent' ? 'SZ' : z.id === 'ac' ? 'AC' : 'DZ';
     for (let r = 0; r < z.rows; r++) {
       for (let c = 0; c < z.cols; c++) {
         n += 1;
-        seats.push({ id: n, label: pad2(n), zoneId: z.id, row: r, col: c });
+        seats.push({ id: n, label: pad2(n), code: `${prefix}-${pad2(r * z.cols + c + 1)}`, zoneId: z.id, row: r, col: c, maintenance: false });
       }
     }
   });
   return seats;
 }
 export const SEATS = buildSeats();
-export const seatById = (id) => SEATS.find((s) => s.id === Number(id));
-export const zoneSeats = (zoneId) => SEATS.filter((s) => s.zoneId === zoneId);
-export const zoneDef = (zoneId) => ZONE_DEFS.find((z) => z.id === zoneId) || ZONE_DEFS[0];
-export const seatLabel = (id) => `Seat ${pad2(id)}`;
+export function branchZones(branch) {
+  return Array.isArray(branch?.zones) && branch.zones.length ? branch.zones : ZONE_DEFS;
+}
+export function branchSeats(branch) {
+  return Array.isArray(branch?.seats) ? branch.seats.filter((s) => !s.archived) : SEATS;
+}
+export const seatById = (id, branch = null) => branchSeats(branch).find((s) => s.id === Number(id));
+export const zoneSeats = (zoneId, branch = null) => branchSeats(branch).filter((s) => s.zoneId === zoneId);
+export const zoneDef = (zoneId, branch = null) => {
+  const zones = branchZones(branch);
+  return zones.find((z) => z.id === zoneId) || zones[0];
+};
+export const seatLabel = (id, branch = null) => {
+  const s = seatById(id, branch);
+  return s?.code ? s.code : `Seat ${pad2(id)}`;
+};
 
-export function zoneOccupancy(members, shift) {
-  return ZONE_DEFS.map((z) => {
-    const seats = zoneSeats(z.id);
-    const occupied = seats.filter((s) => occupantForShift(members, s.id, shift)).length;
-    return { ...z, total: seats.length, occupied, vacant: seats.length - occupied, pct: Math.round((occupied / seats.length) * 100) };
+export function zoneOccupancy(members, shift, branch = null) {
+  return branchZones(branch).map((z) => {
+    const seats = zoneSeats(z.id, branch);
+    const maintenance = seats.filter((s) => s.maintenance).length;
+    const occupied = seats.filter((s) => !s.maintenance && occupantForShift(members, s.id, shift)).length;
+    const vacant = Math.max(0, seats.length - occupied - maintenance);
+    return { ...z, total: seats.length, occupied, maintenance, vacant, pct: seats.length ? Math.round((occupied / seats.length) * 100) : 0 };
   });
 }
 
-export function vacantByShift(members) {
+export function vacantByShift(members, branch = null) {
   return Object.keys(SHIFT_MAP).map((shift) => ({
     shift,
-    ...shiftOccupancy(members, shift),
-    seats: vacantSeatIds(members, shift)
+    ...shiftOccupancy(members, shift, branch),
+    seats: vacantSeatIds(members, shift, branch)
   }));
 }
 

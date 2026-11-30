@@ -40,7 +40,7 @@ const ICONS = {
 };
 
 const PAGE_TITLES = {
-  '/': 'Dashboard',
+  '/dashboard': 'Dashboard',
   '/seats': 'Seat Map',
   '/onboarding': 'New Admission',
   '/attendance': 'QR Attendance',
